@@ -160,7 +160,8 @@ That keeps the door open for a quadtree tile engine in M3 without rewriting the 
   selected place.
 - **Flood +65 m:** sea-level uniform 65 m and **9.0 % of land submerged** (histogram of
   the shipped elevation field; 0 % at present sea level, 2.5 % at +20 m).
-- **Locate:** `27.99, 86.93` selects Nepal via point-in-polygon, not only a marker.
+- **Locate:** `27.99, 86.93` returns the elevation and selects the containing country
+  via point-in-polygon, not only a marker (Everest sits on a simplified border).
 - **Failure path:** a lost or missing WebGL 2 context shows the error panel instead of a
   silent blank stage.
 - **Restore world:** 14.9 °C, ice line 69.4°, present-day scenario, country and survivor

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   formatCoord,
@@ -34,6 +34,9 @@ export function PlacePanel({ onLocate, onReset }: Props) {
   const simDate = useAtlas((s) => s.sim.date)
   const [query, setQuery] = useState('')
   const [invalid, setInvalid] = useState(false)
+  const uid = useId().replace(/:/g, '')
+  const fieldId = `locate-${uid}`
+  const hintId = `locate-hint-${uid}`
 
   const now = new Date(simDate)
 
@@ -120,12 +123,12 @@ export function PlacePanel({ onLocate, onReset }: Props) {
       )}
 
       <form className={`locate-form ${invalid ? 'invalid' : ''}`} onSubmit={submit}>
-        <label className="eyebrow" htmlFor="locate">
+        <label className="eyebrow" htmlFor={fieldId}>
           Locate coordinate
         </label>
         <div className="locate-row">
           <input
-            id="locate"
+            id={fieldId}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -136,13 +139,13 @@ export function PlacePanel({ onLocate, onReset }: Props) {
             autoComplete="off"
             spellCheck={false}
             aria-invalid={invalid}
-            aria-describedby="locate-hint"
+            aria-describedby={hintId}
           />
           <button type="submit" className="teal-btn">
             Go
           </button>
         </div>
-        <span className="form-hint" id="locate-hint" aria-live="polite">
+        <span className="form-hint" id={hintId} aria-live="polite">
           {invalid ? 'Use latitude, longitude — e.g. 40.71, -74.00' : 'Decimal degrees · WGS 84'}
         </span>
       </form>
