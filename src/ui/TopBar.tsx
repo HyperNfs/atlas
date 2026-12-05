@@ -29,7 +29,7 @@ export function TopBar() {
           <circle cx="20" cy="20" r="1.7" fill="#ffb45c" />
         </svg>
         <div className="brand-copy">
-          <div className="brand-name">ATLAS</div>
+          <h1 className="brand-name">ATLAS</h1>
           <div className="brand-sub">A TRUE LIVING ADAPTIVE SIMULATION</div>
         </div>
       </div>
