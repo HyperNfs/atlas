@@ -2,17 +2,17 @@ import { useEffect } from 'react'
 import { useAtlas } from '../store'
 
 const REAL = [
-  ['Blue Marble', 'NASA · public domain', 'Natural-colour Earth imagery'],
-  ['Black Marble', 'NASA · public domain', 'City radiance at night'],
+  ['Blue Marble 8K', 'NASA via Solar System Scope · CC BY 4.0', 'Natural-colour Earth imagery'],
+  ['Black Marble 8K', 'NASA via Solar System Scope · CC BY 4.0', 'City radiance at night'],
   ['Terrain tiles', 'Mapzen / AWS Open Data', 'Terrarium elevation, Z4 mosaic'],
-  ['Boundaries', 'Natural Earth · public domain', 'Country outlines, 1:110m'],
+  ['Countries', 'Natural Earth · public domain', 'Outlines and populations, 1:110m'],
 ]
 
 const DERIVED = [
-  ['Relief normals', 'Computed from elevation', 'Tangent-space normal map, 2.5× gain'],
-  ['Elevation field', 'Resampled, equirectangular', '1024 × 512 · Int16 metres'],
-  ['Terminator', 'Astronomical', 'Subsolar point from real UTC'],
-  ['Atmosphere', 'Rayleigh approximation', 'Limb glow weighted by sun side'],
+  ['Relief normals', 'Computed from elevation', 'Tangent-space normal map, 4096 × 2048'],
+  ['Elevation field', 'Resampled, equirectangular', '2048 × 1024 · Int16 metres'],
+  ['Terminator', 'Astronomical', 'Subsolar point from the simulation clock'],
+  ['Climate', 'Zero-dimensional energy balance', 'Mean surface temperature → ice line'],
 ]
 
 export function AboutModal() {
@@ -78,19 +78,22 @@ export function AboutModal() {
         <section className="about-method">
           <h3>How the globe is made</h3>
           <ol>
-            <li>Blue Marble and Black Marble are mapped onto a unit sphere as equirectangular textures.</li>
-            <li>Terrain tiles (Z4, ~9.8 km per sample) are reprojected to the same grid and turned into an elevation field and tangent normals.</li>
-            <li>The shader combines albedo, normal-mapped relief, ocean specular and a day/night terminator computed from the current subsolar point.</li>
-            <li>Borders and the graticule are drawn as great-circle line overlays; the atmosphere is an additive limb model.</li>
+            <li>Blue Marble and Black Marble are mapped onto a unit sphere as 8K equirectangular textures.</li>
+            <li>Terrain tiles (Z4, ~9.8 km per sample) are reprojected to the same grid and turned into a 2048 × 1024 elevation field and tangent normals.</li>
+            <li>The shader combines albedo, normal-mapped relief, ocean specular and a day/night terminator computed from the simulation clock.</li>
+            <li>Scenario controls write into that same shader: solar output scales the direct light, temperature advances snow and sea ice, population scales city lights, and sea level floods real elevation.</li>
+            <li>Borders, the graticule and the selected country are drawn as great-circle line overlays; the atmosphere is an additive limb model.</li>
           </ol>
         </section>
 
         <section className="about-limit">
           <h3>Known limits</h3>
           <p>
-            Relief is a 9.8 km mosaic, so mountain ranges read as massifs rather than individual peaks. Borders are
-            the 1:110m generalisation. There are no clouds, aerosols or live weather yet — that is the next milestone,
-            and it will be simulated openly, not painted on.
+            Relief is a 9.8 km mosaic, so mountain ranges read as massifs rather than individual peaks. Countries are
+            the 1:110m generalisation with a point-in-polygon test, so coastlines are approximate at the pixel. The
+            climate is a zero-dimensional energy balance with a fixed 26 K equator-to-pole gradient, not a general
+            circulation model. Clouds, weather and sea ice dynamics are the next milestone — simulated openly, not
+            painted on.
           </p>
         </section>
 
@@ -107,10 +110,13 @@ export function AboutModal() {
           <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">
             Natural Earth
           </a>
+          <a href="https://commons.wikimedia.org/wiki/Category:Earth_textures" target="_blank" rel="noreferrer">
+            8K imagery · CC BY 4.0
+          </a>
         </div>
 
         <div className="modal-foot">
-          <span>ATLAS · M1 · OBSERVE</span>
+          <span>ATLAS · M2 · SIMULATE</span>
           <span>All layers are served from local assets</span>
         </div>
       </div>

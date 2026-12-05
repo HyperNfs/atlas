@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GlobeEngine } from './engine/globe'
 import { formatElevation, formatLat, formatLon } from './lib/geo'
-import { useAtlas } from './store'
+import { DEFAULT_SCENARIO, useAtlas } from './store'
 import { AboutModal } from './ui/AboutModal'
+import { CountryPanel } from './ui/CountryPanel'
 import { LayersPanel } from './ui/LayersPanel'
 import { PlacePanel } from './ui/PlacePanel'
+import { SimPanel } from './ui/SimPanel'
 import { StatusBar } from './ui/StatusBar'
 import { TopBar } from './ui/TopBar'
 
-type Pane = 'globe' | 'layers' | 'place'
+type Pane = 'globe' | 'layers' | 'sim' | 'place'
 
 const TABS: Array<{ key: Pane | 'data'; label: string; icon: string }> = [
   { key: 'globe', label: 'Globe', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c3 3 3 15 0 18M3 12h18' },
   { key: 'layers', label: 'Layers', icon: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5' },
+  {
+    key: 'sim',
+    label: 'Sim',
+    icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1',
+  },
   { key: 'place', label: 'Place', icon: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Zm0-8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' },
   { key: 'data', label: 'Data', icon: 'M12 8a8 3 0 1 0 0-6 8 3 0 0 0 0 6Zm8-3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3V5' },
 ]
@@ -26,9 +33,13 @@ export default function App() {
   const error = useAtlas((s) => s.error)
   const progress = useAtlas((s) => s.progress)
   const layers = useAtlas((s) => s.layers)
+  const scenario = useAtlas((s) => s.scenario)
+  const sim = useAtlas((s) => s.sim)
   const place = useAtlas((s) => s.place)
   const hover = useAtlas((s) => s.hover)
   const camera = useAtlas((s) => s.camera)
+  const country = useAtlas((s) => s.country)
+  const survivor = useAtlas((s) => s.survivor)
   const aboutOpen = useAtlas((s) => s.aboutOpen)
   const setAbout = useAtlas((s) => s.setAbout)
   const setPlace = useAtlas((s) => s.setPlace)
@@ -46,6 +57,8 @@ export default function App() {
         onProgress: (p) => useAtlas.getState().setProgress(p),
         onReady: () => useAtlas.getState().setReady(true),
         onError: (m) => useAtlas.getState().setError(m),
+        onCountry: (c) => useAtlas.getState().setCountry(c),
+        onSim: (s) => useAtlas.getState().setSim(s),
       },
       useAtlas.getState().layers,
     )
@@ -63,8 +76,20 @@ export default function App() {
   }, [layers])
 
   useEffect(() => {
+    engineRef.current?.setScenario(scenario)
+  }, [scenario])
+
+  useEffect(() => {
     engineRef.current?.setPlace(place)
   }, [place])
+
+  useEffect(() => {
+    engineRef.current?.setSurvivor(survivor)
+  }, [survivor])
+
+  useEffect(() => {
+    engineRef.current?.setCountry(country)
+  }, [country])
 
   const locate = useCallback(
     (lat: number, lon: number) => {
@@ -75,6 +100,22 @@ export default function App() {
     },
     [setPlace],
   )
+
+  const makeSurvivor = useCallback((lat: number, lon: number) => {
+    const state = useAtlas.getState()
+    state.setScenario({ population: 1 })
+    state.setSurvivor({ lat, lon })
+    state.setPlace({ lat, lon, elevation: engineRef.current?.sampleElevation(lat, lon) ?? 0 })
+    engineRef.current?.flyTo(lat, lon)
+  }, [])
+
+  const restoreWorld = useCallback(() => {
+    const state = useAtlas.getState()
+    state.setScenario({ ...DEFAULT_SCENARIO })
+    state.setSurvivor(null)
+    state.setCountry(null)
+    engineRef.current?.resetWorld(DEFAULT_SCENARIO)
+  }, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -96,6 +137,7 @@ export default function App() {
   }
 
   const radar = hover ?? place
+  const sunOff = scenario.solar <= 0.005
 
   return (
     <div className={`app ${aboutOpen ? 'modal-open' : ''}`}>
@@ -107,14 +149,14 @@ export default function App() {
         </aside>
 
         <section className="stage">
-          <canvas ref={canvasRef} className="globe-canvas" aria-label="Interactive globe" />
+          <canvas ref={canvasRef} className="globe-canvas" aria-label="Interactive simulated globe" />
           <div className="stage-vignette" aria-hidden="true" />
 
           <div className="stage-top">
             <div className="stage-id">
               <i className={`live-dot ${ready ? 'on' : ''}`} />
               <b>EARTH</b>
-              <span>{ready ? 'SURFACE · LIVE' : 'ASSEMBLING'}</span>
+              <span>{ready ? 'SIMULATION · LIVE' : 'ASSEMBLING'}</span>
             </div>
             <div className="stage-cam">
               <span>ALT</span>
@@ -123,6 +165,13 @@ export default function App() {
               <span>{formatLat(camera.lat)}</span>
               <span>{formatLon(camera.lon)}</span>
             </div>
+          </div>
+
+          <div className={`stage-state ${sunOff ? 'sun-off' : ''}`}>
+            <span className="ss-sun">{sunOff ? 'SUN OFFLINE' : `SUN ${Math.round(scenario.solar * 100)}%`}</span>
+            <span>{sim.temperature.toFixed(1)} °C</span>
+            <span>ICE {Math.round(sim.iceCover * 100)}%</span>
+            {country && <span className="ss-country">{country.name}</span>}
           </div>
 
           <div className="stage-bottom">
@@ -175,7 +224,7 @@ export default function App() {
                 </div>
                 <div className="loader-meta">
                   <span>{Math.round(progress * 100)}%</span>
-                  <span>BLUE MARBLE · TERRAIN · BORDERS</span>
+                  <span>IMAGERY · TERRAIN · TERRITORIES</span>
                 </div>
               </div>
             </div>
@@ -194,6 +243,8 @@ export default function App() {
         </section>
 
         <aside className="col col-right">
+          <SimPanel onRestoreWorld={restoreWorld} />
+          <CountryPanel onCenter={(lat, lon) => engineRef.current?.flyTo(lat, lon)} onSurvivor={makeSurvivor} />
           <PlacePanel onLocate={locate} onReset={() => engineRef.current?.resetView()} />
         </aside>
       </main>
@@ -215,13 +266,18 @@ export default function App() {
         ))}
       </nav>
 
-      <div className={`sheet-backdrop ${pane === 'layers' || pane === 'place' ? 'open' : ''}`} onClick={() => setPane('globe')} />
+      <div className={`sheet-backdrop ${pane === 'layers' || pane === 'sim' || pane === 'place' ? 'open' : ''}`} onClick={() => setPane('globe')} />
       <div className={`sheet ${pane === 'layers' ? 'open' : ''}`}>
         <div className="sheet-grab" />
         <LayersPanel />
       </div>
+      <div className={`sheet ${pane === 'sim' ? 'open' : ''}`}>
+        <div className="sheet-grab" />
+        <SimPanel onRestoreWorld={restoreWorld} />
+      </div>
       <div className={`sheet ${pane === 'place' ? 'open' : ''}`}>
         <div className="sheet-grab" />
+        <CountryPanel onCenter={(lat, lon) => engineRef.current?.flyTo(lat, lon)} onSurvivor={makeSurvivor} />
         <PlacePanel onLocate={locate} onReset={() => engineRef.current?.resetView()} />
       </div>
 

@@ -26,6 +26,43 @@ export interface CameraReadout {
   altKm: number
 }
 
+/** Knobs of the planetary simulator. */
+export interface Scenario {
+  /** Solar output multiplier. 1 = present day, 0 = extinguished. */
+  solar: number
+  /** Simulated seconds per real second. */
+  speed: number
+  /** Humans alive. */
+  population: number
+  /** Sea level relative to today, metres. */
+  seaLevel: number
+}
+
+export interface SimReadout {
+  date: number
+  temperature: number
+  iceLine: number
+  iceCover: number
+}
+
+export interface CountryInfo {
+  name: string
+  iso: string
+  continent: string
+  population: number
+  lat: number
+  lon: number
+}
+
+export const BASE_POPULATION = 8_100_000_000
+
+export const DEFAULT_SCENARIO: Scenario = {
+  solar: 1,
+  speed: 1,
+  population: BASE_POPULATION,
+  seaLevel: 0,
+}
+
 interface AtlasState {
   ready: boolean
   error: string | null
@@ -36,6 +73,10 @@ interface AtlasState {
   hover: HoverPoint | null
   camera: CameraReadout
   aboutOpen: boolean
+  scenario: Scenario
+  sim: SimReadout
+  country: CountryInfo | null
+  survivor: { lat: number; lon: number } | null
   setReady: (v: boolean) => void
   setError: (v: string | null) => void
   setProgress: (v: number) => void
@@ -45,6 +86,11 @@ interface AtlasState {
   setHover: (p: HoverPoint | null) => void
   setCamera: (c: CameraReadout) => void
   setAbout: (v: boolean) => void
+  setScenario: (patch: Partial<Scenario>) => void
+  resetScenario: () => void
+  setSim: (s: SimReadout) => void
+  setCountry: (c: CountryInfo | null) => void
+  setSurvivor: (s: { lat: number; lon: number } | null) => void
 }
 
 export const useAtlas = create<AtlasState>((set) => ({
@@ -57,6 +103,10 @@ export const useAtlas = create<AtlasState>((set) => ({
   hover: null,
   camera: { lat: 0, lon: 0, altKm: 0 },
   aboutOpen: false,
+  scenario: { ...DEFAULT_SCENARIO },
+  sim: { date: Date.now(), temperature: 15, iceLine: 70, iceCover: 0.06 },
+  country: null,
+  survivor: null,
   setReady: (ready) => set({ ready }),
   setError: (error) => set({ error }),
   setProgress: (progress) => set({ progress }),
@@ -66,4 +116,9 @@ export const useAtlas = create<AtlasState>((set) => ({
   setHover: (hover) => set({ hover }),
   setCamera: (camera) => set({ camera }),
   setAbout: (aboutOpen) => set({ aboutOpen }),
+  setScenario: (patch) => set((s) => ({ scenario: { ...s.scenario, ...patch } })),
+  resetScenario: () => set({ scenario: { ...DEFAULT_SCENARIO } }),
+  setSim: (sim) => set({ sim }),
+  setCountry: (country) => set({ country }),
+  setSurvivor: (survivor) => set({ survivor }),
 }))

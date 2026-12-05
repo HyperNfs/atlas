@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   formatCoord,
@@ -31,14 +31,11 @@ export function PlacePanel({ onLocate, onReset }: Props) {
   const place = useAtlas((s) => s.place)
   const setPlace = useAtlas((s) => s.setPlace)
   const camera = useAtlas((s) => s.camera)
-  const [now, setNow] = useState(() => new Date())
+  const simDate = useAtlas((s) => s.sim.date)
   const [query, setQuery] = useState('')
   const [invalid, setInvalid] = useState(false)
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
+  const now = new Date(simDate)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -147,7 +144,7 @@ export function PlacePanel({ onLocate, onReset }: Props) {
       </form>
 
       <div className="sun-card">
-        <div className="eyebrow">Live solar geometry</div>
+        <div className="eyebrow">Solar geometry · simulation time</div>
         <div className="sun-row">
           <span>Subsolar point</span>
           <b>
@@ -160,7 +157,7 @@ export function PlacePanel({ onLocate, onReset }: Props) {
         </div>
         <div className="sun-row">
           <span>Terminator</span>
-          <b>Real UTC</b>
+          <b>Simulated</b>
         </div>
         <p className="sun-note">The day/night edge is computed from the subsolar point at this instant, not a baked texture.</p>
       </div>

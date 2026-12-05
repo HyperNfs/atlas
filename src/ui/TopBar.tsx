@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react'
 import { formatLat, formatLon, formatUtc, subsolarPoint } from '../lib/geo'
 import { useAtlas } from '../store'
+
+function speedLabel(speed: number): string {
+  if (speed === 0) return 'PAUSED'
+  if (speed === 1) return '×1'
+  if (speed < 3600) return `×${Math.round(speed)}`
+  if (speed < 86_400) return `×${Math.round(speed / 3600)} H/S`
+  return `×${Math.round(speed / 86_400)} D/S`
+}
 
 export function TopBar() {
   const setAbout = useAtlas((s) => s.setAbout)
   const ready = useAtlas((s) => s.ready)
-  const [now, setNow] = useState(() => new Date())
+  const simDate = useAtlas((s) => s.sim.date)
+  const speed = useAtlas((s) => s.scenario.speed)
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
-
+  const now = new Date(simDate)
   const sun = subsolarPoint(now)
 
   return (
@@ -33,10 +37,11 @@ export function TopBar() {
       <div className="top-mid">
         <span className="mode">
           <i className={`live-dot ${ready ? 'on' : ''}`} />
-          M1 · OBSERVE
+          M2 · SIMULATE
         </span>
         <span className="clock">
           <b>{formatUtc(now)}</b> UTC
+          <em>{speedLabel(speed)}</em>
         </span>
         <span className="subsolar">
           SUBSOLAR <b>{formatLat(sun.lat)}</b> <b>{formatLon(sun.lon)}</b>

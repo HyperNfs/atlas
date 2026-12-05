@@ -1,7 +1,18 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { clampLat, latLonToVec3, sunDirection, vec3ToLatLon } from '../lib/geo'
-import type { CameraReadout, HoverPoint, Layers, Place } from '../store'
+import {
+  EARTH_RADIUS_KM,
+  clampLat,
+  equilibriumTemperature,
+  iceCoverForLine,
+  iceLineForTemp,
+  latLonToVec3,
+  pointInRing,
+  sunDirection,
+  vec3ToLatLon,
+} from '../lib/geo'
+import { BASE_POPULATION, DEFAULT_SCENARIO } from '../store'
+import type { CameraReadout, CountryInfo, HoverPoint, Layers, Place, Scenario, SimReadout } from '../store'
 import { atmosphereFragment, atmosphereVertex, globeFragment, globeVertex } from './shaders'
 
 interface GlobeCallbacks {
@@ -12,6 +23,8 @@ interface GlobeCallbacks {
   onProgress: (progress: number) => void
   onReady: () => void
   onError: (message: string) => void
+  onCountry: (c: CountryInfo | null) => void
+  onSim: (s: SimReadout) => void
 }
 
 interface Tween {
@@ -26,10 +39,32 @@ interface BorderPolygon {
   coordinates: unknown
 }
 
-const ELEV_W = 1024
-const ELEV_H = 512
+interface CountryFeature extends CountryInfo {
+  polygons: number[][][][]
+}
+
+interface CountryRecord extends CountryFeature {
+  bboxes: Array<[number, number, number, number]>
+}
+
+const ELEV_W = 2048
+const ELEV_H = 1024
 
 const asset = (name: string) => new URL(`earth/${name}`, document.baseURI).href
+
+function ringBBox(ring: number[][]): [number, number, number, number] {
+  let minLon = Infinity
+  let minLat = Infinity
+  let maxLon = -Infinity
+  let maxLat = -Infinity
+  for (const [lon, lat] of ring) {
+    if (lon < minLon) minLon = lon
+    if (lon > maxLon) maxLon = lon
+    if (lat < minLat) minLat = lat
+    if (lat > maxLat) maxLat = lat
+  }
+  return [minLon, minLat, maxLon, maxLat]
+}
 
 export class GlobeEngine {
   private canvas: HTMLCanvasElement
@@ -48,6 +83,8 @@ export class GlobeEngine {
   private graticule: THREE.LineSegments | null = null
   private borders: THREE.LineSegments | null = null
   private marker: THREE.Group | null = null
+  private countryLayer = new THREE.Group()
+  private countryLines: THREE.Line[] = []
   private uniforms: Record<string, THREE.IUniform> | null = null
   private atmosphereUniforms: Record<string, THREE.IUniform> | null = null
 
@@ -56,6 +93,21 @@ export class GlobeEngine {
   private sun = new THREE.Vector3(1, 0, 0)
   private tween: Tween | null = null
   private disposed = false
+
+  private scenario: Scenario = { ...DEFAULT_SCENARIO }
+  private simBase = Date.now()
+  private simAnchor = performance.now()
+  private temperature = equilibriumTemperature(1)
+  private iceLine = iceLineForTemp(equilibriumTemperature(1))
+  private survivor = new THREE.Vector3(0, 1, 0)
+  private survivorOn = 0
+  private lastTick = performance.now()
+  private lastSimPush = 0
+
+  private countries: CountryRecord[] = []
+  private selectedCountry: string | null = null
+  private tmpRight = new THREE.Vector3()
+  private tmpUp = new THREE.Vector3()
 
   private pointerStart: { x: number; y: number; t: number } | null = null
   private lastHover = 0
@@ -105,49 +157,66 @@ export class GlobeEngine {
     this.resize()
 
     this.scene.add(this.buildStars())
+    this.scene.add(this.countryLayer)
   }
 
   async start(): Promise<void> {
     if (this.started) return
     this.started = true
     try {
-      this.cb.onProgress(0.04)
+      this.cb.onProgress(0.03)
       const loader = new THREE.TextureLoader()
-      const [albedo, night, relief] = await Promise.all([
-        loader.loadAsync(asset(this.compact ? 'albedo_2048.jpg' : 'albedo_4096.jpg')),
-        loader.loadAsync(asset(this.compact ? 'night_2048.jpg' : 'night_4096.jpg')),
-        loader.loadAsync(asset(this.compact ? 'relief_1024.png' : 'relief_2048.png')),
-      ])
-      if (this.disposed) return
-      albedo.colorSpace = THREE.SRGBColorSpace
-      night.colorSpace = THREE.SRGBColorSpace
-      const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
-      for (const tex of [albedo, night, relief]) {
-        tex.wrapS = THREE.RepeatWrapping
-        tex.anisotropy = maxAniso
-        tex.needsUpdate = true
-      }
-      this.cb.onProgress(0.42)
-      this.buildGlobe(albedo, night, relief)
+      const maxTex = this.renderer.capabilities.maxTextureSize
+      const dayName =
+        !this.compact && maxTex >= 8192 ? 'albedo_8192.jpg' : maxTex >= 4096 ? 'albedo_4096.jpg' : 'albedo_2048.jpg'
+      const nightName =
+        !this.compact && maxTex >= 8192 ? 'night_8192.jpg' : maxTex >= 4096 ? 'night_4096.jpg' : 'night_2048.jpg'
+      const reliefName =
+        !this.compact && maxTex >= 4096 ? 'relief_4096.png' : maxTex >= 2048 ? 'relief_2048.png' : 'relief_1024.png'
 
-      const [elevBuffer, borderJson] = await Promise.all([
-        fetch(asset('elevation_1024.bin')).then((r) => {
+      const [albedo, night, relief, elevBuffer] = await Promise.all([
+        loader.loadAsync(asset(dayName)),
+        loader.loadAsync(asset(nightName)),
+        loader.loadAsync(asset(reliefName)),
+        fetch(asset('elevation_2048.bin')).then((r) => {
           if (!r.ok) throw new Error(`elevation ${r.status}`)
           return r.arrayBuffer()
         }),
+      ])
+      if (this.disposed) return
+
+      albedo.colorSpace = THREE.SRGBColorSpace
+      night.colorSpace = THREE.SRGBColorSpace
+      const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy())
+      for (const tex of [albedo, night, relief]) {
+        tex.wrapS = THREE.RepeatWrapping
+        tex.wrapT = THREE.ClampToEdgeWrapping
+        tex.anisotropy = maxAniso
+        tex.needsUpdate = true
+      }
+
+      this.elevation = new Int16Array(elevBuffer)
+      this.cb.onProgress(0.52)
+      this.buildGlobe(albedo, night, relief, this.buildElevationTexture())
+      this.cb.onProgress(0.62)
+
+      const [borderJson, countryJson] = await Promise.all([
         fetch(asset('borders.json'))
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(asset('countries.json'))
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ])
       if (this.disposed) return
-      this.elevation = new Int16Array(elevBuffer)
-      this.cb.onProgress(0.74)
 
       this.buildGraticule()
       if (borderJson) this.buildBorders(borderJson)
+      if (countryJson?.features) this.buildCountries(countryJson.features as CountryFeature[])
       this.cb.onProgress(0.94)
 
       this.setLayers(this.layers)
+      this.applySimulation()
       this.renderer.setAnimationLoop(this.tick)
       this.cb.onProgress(1)
       this.cb.onReady()
@@ -167,6 +236,47 @@ export class GlobeEngine {
     if (this.atmosphere) this.atmosphere.visible = layers.atmosphere
   }
 
+  setScenario(patch: Partial<Scenario>): void {
+    const now = performance.now()
+    const simNow = this.simTime(now)
+    this.scenario = { ...this.scenario, ...patch }
+    this.scenario.speed = Math.max(0, this.scenario.speed)
+    this.simBase = simNow
+    this.simAnchor = now
+    this.applySimulation()
+    this.pushSim(now, true)
+  }
+
+  setSurvivor(point: { lat: number; lon: number } | null): void {
+    if (!point) {
+      this.survivorOn = 0
+      return
+    }
+    this.survivor.copy(latLonToVec3(clampLat(point.lat), point.lon))
+    this.survivorOn = 1
+  }
+
+  resetClock(): void {
+    this.simBase = Date.now()
+    this.simAnchor = performance.now()
+    this.pushSim(performance.now(), true)
+  }
+
+  resetWorld(scenario: Scenario): void {
+    this.scenario = { ...scenario }
+    this.resetClock()
+    this.temperature = equilibriumTemperature(this.scenario.solar)
+    this.iceLine = iceLineForTemp(this.temperature)
+    this.applySimulation()
+    this.pushSim(performance.now(), true)
+  }
+
+  setCountry(country: CountryInfo | null): void {
+    const name = country?.name ?? null
+    if (name === this.selectedCountry) return
+    this.drawCountry(name ? this.countries.find((c) => c.name === name) ?? null : null)
+  }
+
   setPlace(place: Place | null): void {
     if (!this.marker) return
     if (!place) {
@@ -181,6 +291,7 @@ export class GlobeEngine {
 
   debug(): Record<string, unknown> {
     const gl = this.renderer.getContext()
+    const now = performance.now()
     return {
       contextLost: gl.isContextLost(),
       programs:
@@ -193,11 +304,39 @@ export class GlobeEngine {
       hasGlobe: Boolean(this.globe),
       hasAtmosphere: Boolean(this.atmosphere),
       cameraDistance: this.camera.position.length(),
+      scenario: { ...this.scenario },
+      temperature: this.temperature,
+      iceLine: this.iceLine,
+      iceCover: iceCoverForLine(this.iceLine),
+      simDate: new Date(this.simTime(now)).toISOString(),
+      countries: this.countries.length,
+      selectedCountry: this.selectedCountry,
+      survivor: this.survivor,
+      survivorOn: this.survivorOn,
+      uniformSun: this.uniforms?.uSun.value.toArray(),
+      uniformIceLine: this.uniforms?.uIceLine.value,
+      uniformSeaLevel: this.uniforms?.uSeaLevel.value,
+      uniformLights: this.uniforms?.uLights.value,
+      uniformsReady: Boolean(this.uniforms),
     }
   }
 
   sampleElevation(lat: number, lon: number): number {
     return this.elevationAt(clampLat(lat), lon)
+  }
+
+  countryAt(lat: number, lon: number): CountryInfo | null {
+    for (const country of this.countries) {
+      for (let i = 0; i < country.polygons.length; i++) {
+        const bbox = country.bboxes[i]
+        if (lat < bbox[1] || lat > bbox[3] || lon < bbox[0] - 0.01 || lon > bbox[2] + 0.01) continue
+        const polygon = country.polygons[i]
+        if (!pointInRing(lon, lat, polygon[0])) continue
+        if (polygon.slice(1).some((hole) => pointInRing(lon, lat, hole))) continue
+        return country
+      }
+    }
+    return null
   }
 
   flyTo(lat: number, lon: number): void {
@@ -219,14 +358,49 @@ export class GlobeEngine {
     }
   }
 
-  private buildGlobe(albedo: THREE.Texture, night: THREE.Texture, relief: THREE.Texture): void {
+  private simTime(now: number): number {
+    return this.simBase + (now - this.simAnchor) * this.scenario.speed
+  }
+
+  private applySimulation(): void {
+    const u = this.uniforms
+    if (!u) return
+    u.uSolar.value = this.scenario.solar
+    u.uLights.value = Math.pow(Math.max(0, this.scenario.population) / BASE_POPULATION, 0.4)
+    u.uIceLine.value = this.iceLine
+    u.uSeaLevel.value = this.scenario.seaLevel
+    u.uSurvivor.value.copy(this.survivor)
+    u.uSurvivorOn.value = this.survivorOn && this.scenario.population <= 1 ? 1 : 0
+  }
+
+  private pushSim(now: number, force = false): void {
+    if (!force && now - this.lastSimPush < 400) return
+    this.lastSimPush = now
+    this.cb.onSim({
+      date: this.simTime(now),
+      temperature: this.temperature,
+      iceLine: this.iceLine,
+      iceCover: iceCoverForLine(this.iceLine),
+    })
+  }
+
+  private buildGlobe(albedo: THREE.Texture, night: THREE.Texture, relief: THREE.Texture, elevation: THREE.Texture): void {
+    const fallbackSun = sunDirection(new Date())
+    this.sun.copy(fallbackSun)
     this.uniforms = {
       uAlbedo: { value: albedo },
       uNight: { value: night },
       uRelief: { value: relief },
-      uSun: { value: new THREE.Vector3(1, 0, 0) },
+      uElevation: { value: elevation },
+      uSun: { value: fallbackSun.clone() },
+      uSurvivor: { value: this.survivor.clone() },
       uReliefOn: { value: this.layers.relief ? 1 : 0 },
       uNightOn: { value: this.layers.night ? 1 : 0 },
+      uSolar: { value: this.scenario.solar },
+      uLights: { value: 1 },
+      uIceLine: { value: this.iceLine },
+      uSeaLevel: { value: this.scenario.seaLevel },
+      uSurvivorOn: { value: 0 },
     }
     const geometry = new THREE.SphereGeometry(1, this.compact ? 160 : 288, this.compact ? 80 : 144)
     const material = new THREE.ShaderMaterial({
@@ -238,10 +412,10 @@ export class GlobeEngine {
     this.scene.add(this.globe)
 
     this.atmosphereUniforms = {
-      uSun: { value: new THREE.Vector3(1, 0, 0) },
+      uSun: { value: fallbackSun.clone() },
       uRight: { value: new THREE.Vector3(1, 0, 0) },
       uUp: { value: new THREE.Vector3(0, 1, 0) },
-      uIntensity: { value: 0.9 },
+      uIntensity: { value: 0.92 },
     }
     const atmMaterial = new THREE.ShaderMaterial({
       uniforms: this.atmosphereUniforms,
@@ -257,6 +431,21 @@ export class GlobeEngine {
 
     this.marker = this.buildMarker()
     this.scene.add(this.marker)
+  }
+
+  private buildElevationTexture(): THREE.Texture {
+    const size = ELEV_W * ELEV_H
+    const data = new Float32Array(size)
+    if (this.elevation) data.set(this.elevation)
+    else data.fill(9000)
+    const texture = new THREE.DataTexture(data, ELEV_W, ELEV_H, THREE.RedFormat, THREE.FloatType)
+    const linear = Boolean(this.renderer.extensions.get('OES_texture_float_linear'))
+    texture.minFilter = linear ? THREE.LinearFilter : THREE.NearestFilter
+    texture.magFilter = linear ? THREE.LinearFilter : THREE.NearestFilter
+    texture.wrapS = THREE.RepeatWrapping
+    texture.wrapT = THREE.ClampToEdgeWrapping
+    texture.needsUpdate = true
+    return texture
   }
 
   private buildMarker(): THREE.Group {
@@ -374,6 +563,52 @@ export class GlobeEngine {
     this.scene.add(this.borders)
   }
 
+  private buildCountries(features: CountryFeature[]): void {
+    this.countries = features
+      .filter((f) => Array.isArray(f.polygons) && f.polygons.length > 0)
+      .map((f) => ({
+        ...f,
+        bboxes: f.polygons.map((polygon) => ringBBox(polygon[0])),
+      }))
+  }
+
+  private drawCountry(country: CountryRecord | null): void {
+    for (const line of this.countryLines) {
+      line.geometry.dispose()
+      ;(line.material as THREE.Material).dispose()
+      this.countryLayer.remove(line)
+    }
+    this.countryLines = []
+    this.selectedCountry = country?.name ?? null
+    if (!country) return
+
+    const material = new THREE.LineBasicMaterial({
+      color: 0xffb45c,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    })
+    for (const polygon of country.polygons) {
+      for (const ring of polygon) {
+        const positions: number[] = []
+        for (const [lon, lat] of ring) {
+          const p = latLonToVec3(lat, lon, 1.0035)
+          positions.push(p.x, p.y, p.z)
+        }
+        if (positions.length < 6) continue
+        const first = ring[0]
+        const close = latLonToVec3(first[1], first[0], 1.0035)
+        positions.push(close.x, close.y, close.z)
+        const geometry = new THREE.BufferGeometry()
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+        const line = new THREE.Line(geometry, material)
+        line.raycast = () => undefined
+        this.countryLines.push(line)
+        this.countryLayer.add(line)
+      }
+    }
+  }
+
   private elevationAt(lat: number, lon: number): number {
     if (!this.elevation) return 0
     const x = THREE.MathUtils.clamp(Math.floor(((lon + 180) / 360) * ELEV_W), 0, ELEV_W - 1)
@@ -412,55 +647,57 @@ export class GlobeEngine {
     const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y)
     if (moved > 6 || performance.now() - start.t > 800) return
     const hit = this.pick(event)
-    if (hit) this.cb.onPlace(hit)
+    if (!hit) return
+    this.cb.onPlace(hit)
+    const country = this.countryAt(hit.lat, hit.lon) as CountryRecord | null
+    this.drawCountry(country)
+    this.cb.onCountry(country)
   }
 
   private onPointerLeave = (): void => {
     this.cb.onHover(null)
   }
 
-  private resize(): void {
-    const parent = this.canvas.parentElement
-    const width = parent?.clientWidth || this.canvas.clientWidth
-    const height = parent?.clientHeight || this.canvas.clientHeight
-    if (!width || !height) return
-    this.renderer.setSize(width, height, false)
-    this.camera.aspect = width / height
-    this.camera.updateProjectionMatrix()
-  }
-
   private tick = (): void => {
     if (this.disposed) return
     const now = performance.now()
-    this.controls.update()
+    const dt = Math.min(0.25, (now - this.lastTick) / 1000)
+    this.lastTick = now
 
-    this.sun.copy(sunDirection(new Date()))
-    if (this.uniforms) (this.uniforms.uSun.value as THREE.Vector3).copy(this.sun)
+    const date = new Date(this.simTime(now))
+    this.sun.copy(sunDirection(date))
+
+    const target = equilibriumTemperature(this.scenario.solar)
+    this.temperature += (target - this.temperature) * (1 - Math.exp(-dt / 5.5))
+    this.iceLine = iceLineForTemp(this.temperature)
+    this.applySimulation()
+
+    if (this.uniforms) this.uniforms.uSun.value.copy(this.sun)
     if (this.atmosphereUniforms) {
-      ;(this.atmosphereUniforms.uSun.value as THREE.Vector3).copy(this.sun)
-      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0)
-      const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1)
-      ;(this.atmosphereUniforms.uRight.value as THREE.Vector3).copy(right)
-      ;(this.atmosphereUniforms.uUp.value as THREE.Vector3).copy(up)
+      const solar = THREE.MathUtils.clamp(this.scenario.solar, 0, 1)
+      this.atmosphereUniforms.uSun.value.copy(this.sun)
+      this.atmosphereUniforms.uIntensity.value = 0.92 * (0.06 + 0.94 * solar)
+      const cam = this.camera.matrixWorld
+      this.tmpRight.setFromMatrixColumn(cam, 0)
+      this.tmpUp.setFromMatrixColumn(cam, 1)
+      this.atmosphereUniforms.uRight.value.copy(this.tmpRight)
+      this.atmosphereUniforms.uUp.value.copy(this.tmpUp)
     }
     if (this.atmosphere) this.atmosphere.quaternion.copy(this.camera.quaternion)
 
+    this.controls.update()
     if (this.tween) {
       const t = Math.min(1, (now - this.tween.start) / this.tween.duration)
-      const e = t * t * (3 - 2 * t)
-      this.camera.position.lerpVectors(this.tween.from, this.tween.to, e)
-      this.controls.update()
+      const eased = t * t * (3 - 2 * t)
+      this.camera.position.lerpVectors(this.tween.from, this.tween.to, eased)
+      this.camera.lookAt(0, 0, 0)
       if (t >= 1) this.tween = null
     }
 
     if (now - this.lastReadout > 160) {
       this.lastReadout = now
-      const ll = vec3ToLatLon(this.camera.position)
-      this.cb.onCamera({
-        lat: ll.lat,
-        lon: ll.lon,
-        altKm: (this.camera.position.length() - 1) * 6371,
-      })
+      const { lat, lon } = vec3ToLatLon(this.camera.position.clone().normalize())
+      this.cb.onCamera({ lat, lon, altKm: (this.camera.position.length() - 1) * EARTH_RADIUS_KM })
     }
 
     this.frames++
@@ -470,27 +707,45 @@ export class GlobeEngine {
       this.fpsTime = now
     }
 
+    this.pushSim(now)
     this.renderer.render(this.scene, this.camera)
+  }
+
+  private resize(): void {
+    const parent = this.canvas.parentElement
+    const width = parent?.clientWidth ?? this.canvas.clientWidth
+    const height = parent?.clientHeight ?? this.canvas.clientHeight
+    this.renderer.setSize(width, height, false)
+    this.camera.aspect = width / Math.max(1, height)
+    this.camera.updateProjectionMatrix()
   }
 
   dispose(): void {
     this.disposed = true
-    this.started = false
     this.renderer.setAnimationLoop(null)
-    this.controls.dispose()
-    this.resizeObserver?.disconnect()
     this.canvas.removeEventListener('pointerdown', this.onPointerDown)
     this.canvas.removeEventListener('pointermove', this.onPointerMove)
     this.canvas.removeEventListener('pointerup', this.onPointerUp)
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave)
-    this.scene.traverse((obj) => {
-      const mesh = obj as THREE.Mesh
-      if (mesh.geometry) mesh.geometry.dispose()
-      const material = mesh.material as THREE.Material | THREE.Material[] | undefined
-      if (Array.isArray(material)) material.forEach((m) => m.dispose())
-      else material?.dispose()
-    })
-    this.scene.clear()
+    this.resizeObserver?.disconnect()
+    this.controls.dispose()
+    this.traverseTextures(this.scene)
     this.renderer.dispose()
+  }
+
+  private traverseTextures(root: THREE.Object3D): void {
+    root.traverse((obj) => {
+      const withMaterial = obj as THREE.Mesh
+      const material = withMaterial.material as THREE.Material | THREE.Material[] | undefined
+      if (!material) return
+      const materials = Array.isArray(material) ? material : [material]
+      for (const mat of materials) {
+        mat.dispose()
+        const map = (mat as THREE.MeshStandardMaterial).map
+        if (map) map.dispose()
+      }
+      const geometry = (obj as THREE.Mesh).geometry
+      if (geometry) geometry.dispose()
+    })
   }
 }

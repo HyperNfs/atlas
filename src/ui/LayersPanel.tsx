@@ -10,11 +10,11 @@ const LAYERS: Array<{ key: keyof Layers; name: string; note: string; tag: string
 ]
 
 const DATA = [
-  { name: 'Blue Marble', spec: '4096 × 2048 · JPG', tag: 'REAL' },
-  { name: 'Black Marble', spec: '4096 × 2048 · JPG', tag: 'REAL' },
-  { name: 'Terrain normals', spec: '2048 × 1024 · PNG', tag: 'REAL' },
-  { name: 'Elevation field', spec: '1024 × 512 · Int16', tag: 'REAL' },
-  { name: 'Boundaries', spec: '1:110m · GeoJSON', tag: 'REAL' },
+  { name: 'Blue Marble', spec: '8192 × 4096 · JPG', tag: 'REAL' },
+  { name: 'Black Marble', spec: '8192 × 4096 · JPG', tag: 'REAL' },
+  { name: 'Terrain normals', spec: '4096 × 2048 · PNG', tag: 'REAL' },
+  { name: 'Elevation field', spec: '2048 × 1024 · Int16', tag: 'REAL' },
+  { name: 'Countries', spec: '1:110m · 177 states', tag: 'REAL' },
 ]
 
 export function LayersPanel() {
@@ -77,8 +77,8 @@ export function LayersPanel() {
       <div className="note-card">
         <div className="eyebrow">Reading the globe</div>
         <p>
-          Daylight follows the real sun for the current UTC instant. City lights appear as the terminator sweeps
-          west; relief is real topography shaded by tangent normals.
+          Daylight follows the simulated sun. City lights fade with population, ice advances as the planet cools, and
+          the sea floods real elevation — every control writes into the same surface shader.
         </p>
       </div>
 

@@ -30,8 +30,8 @@ const Z = Number(process.env.TERRAIN_Z ?? 4)
 const TILE = 256
 const W = TILE * 2 ** Z
 const H = TILE * 2 ** Z
-const EW = 2048 // equirect width (2:1)
-const EH = 1024 // equirect height
+const EW = 4096 // equirect width (2:1)
+const EH = 2048 // equirect height
 const R_EARTH = 6371000
 const RELIEF_GAIN = 2.5 // horizontal gradient multiplier so relief reads at globe scale
 const OCEAN = 0
@@ -40,8 +40,10 @@ mkdirSync(CACHE, { recursive: true })
 mkdirSync(OUT, { recursive: true })
 
 const SOURCES = {
-  albedo: 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg',
-  night: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',
+  albedo:
+    'https://upload.wikimedia.org/wikipedia/commons/0/04/Solarsystemscope_texture_8k_earth_daymap.jpg',
+  night:
+    'https://upload.wikimedia.org/wikipedia/commons/b/b3/Solarsystemscope_texture_8k_earth_nightmap.jpg',
   borders:
     'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_boundary_lines_land.geojson',
   terrain: (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`,
@@ -127,12 +129,14 @@ function sha1(file) {
 
 // ---------------------------------------------------------------- imagery
 console.log('imagery')
-fetchTo(SOURCES.albedo, path.join(CACHE, 'albedo.jpg'))
-fetchTo(SOURCES.night, path.join(CACHE, 'night.jpg'))
-copyFileSync(path.join(CACHE, 'albedo.jpg'), path.join(OUT, 'albedo_4096.jpg'))
-copyFileSync(path.join(CACHE, 'night.jpg'), path.join(OUT, 'night_4096.jpg'))
-resize(path.join(CACHE, 'albedo.jpg'), path.join(OUT, 'albedo_2048.jpg'), 2048, 1024)
-resize(path.join(CACHE, 'night.jpg'), path.join(OUT, 'night_2048.jpg'), 2048, 1024)
+fetchTo(SOURCES.albedo, path.join(CACHE, 'albedo8k.jpg'))
+fetchTo(SOURCES.night, path.join(CACHE, 'night8k.jpg'))
+copyFileSync(path.join(CACHE, 'albedo8k.jpg'), path.join(OUT, 'albedo_8192.jpg'))
+copyFileSync(path.join(CACHE, 'night8k.jpg'), path.join(OUT, 'night_8192.jpg'))
+resize(path.join(CACHE, 'albedo8k.jpg'), path.join(OUT, 'albedo_4096.jpg'), 4096, 2048)
+resize(path.join(CACHE, 'night8k.jpg'), path.join(OUT, 'night_4096.jpg'), 4096, 2048)
+resize(path.join(CACHE, 'albedo8k.jpg'), path.join(OUT, 'albedo_2048.jpg'), 2048, 1024)
+resize(path.join(CACHE, 'night8k.jpg'), path.join(OUT, 'night_2048.jpg'), 2048, 1024)
 
 // ---------------------------------------------------------------- terrain
 console.log(`terrain: z${Z} (${2 ** Z}×${2 ** Z} tiles, XYZ / Web Mercator)`)
@@ -247,28 +251,31 @@ for (let j = 0; j < EH; j++) {
     normal[o + 3] = ocean ? 255 : 0
   }
 }
-const rawPath = path.join(CACHE, 'normal_2048.rgba')
+const rawPath = path.join(CACHE, 'normal_4096.rgba')
 writeFileSync(rawPath, normal)
-ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${EW}x${EH}`, '-i', rawPath, '-frames:v', '1', '-compression_level', '9', path.join(OUT, 'relief_2048.png')])
-resize(path.join(OUT, 'relief_2048.png'), path.join(OUT, 'relief_1024.png'), 1024, 512, 9)
+ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${EW}x${EH}`, '-i', rawPath, '-frames:v', '1', '-compression_level', '9', path.join(OUT, 'relief_4096.png')])
+resize(path.join(OUT, 'relief_4096.png'), path.join(OUT, 'relief_2048.png'), 2048, 1024, 9)
+resize(path.join(OUT, 'relief_4096.png'), path.join(OUT, 'relief_1024.png'), 1024, 512, 9)
 
-// Metres, int16, 1024×512, north-up row 0. Used by the client for place elevation.
-const bw = 1024
-const bh = 512
-const bin = Buffer.alloc(bw * bh * 2)
-for (let j = 0; j < bh; j++) {
-  for (let i = 0; i < bw; i++) {
-    let sum = 0
-    for (let yy = 0; yy < 2; yy++) {
-      for (let xx = 0; xx < 2; xx++) {
-        sum += z2[(j * 2 + yy) * EW + i * 2 + xx]
+// Metres, int16, north-up row 0. 2048×1024 is what the client loads; 1024 kept for parity.
+function writeElevation(bw, bh, step, name) {
+  const bin = Buffer.alloc(bw * bh * 2)
+  for (let j = 0; j < bh; j++) {
+    for (let i = 0; i < bw; i++) {
+      let sum = 0
+      for (let yy = 0; yy < step; yy++) {
+        for (let xx = 0; xx < step; xx++) {
+          sum += z2[(j * step + yy) * EW + i * step + xx]
+        }
       }
+      const v = Math.max(-11000, Math.min(9000, Math.round(sum / (step * step))))
+      bin.writeInt16LE(v, (j * bw + i) * 2)
     }
-    const v = Math.max(-11000, Math.min(9000, Math.round(sum / 4)))
-    bin.writeInt16LE(v, (j * bw + i) * 2)
   }
+  writeFileSync(path.join(OUT, name), bin)
 }
-writeFileSync(path.join(OUT, 'elevation_1024.bin'), bin)
+writeElevation(2048, 1024, 2, 'elevation_2048.bin')
+writeElevation(1024, 512, 4, 'elevation_1024.bin')
 
 // ---------------------------------------------------------------- borders
 console.log('borders')
@@ -294,15 +301,15 @@ for (const f of gj.features) {
 writeFileSync(path.join(OUT, 'borders.json'), JSON.stringify({ lines }))
 
 // ---------------------------------------------------------------- manifest
-const files = ['albedo_4096.jpg', 'albedo_2048.jpg', 'night_4096.jpg', 'night_2048.jpg', 'relief_2048.png', 'relief_1024.png', 'elevation_1024.bin', 'borders.json']
+const files = ['albedo_8192.jpg', 'albedo_4096.jpg', 'albedo_2048.jpg', 'night_8192.jpg', 'night_4096.jpg', 'night_2048.jpg', 'relief_4096.png', 'relief_2048.png', 'relief_1024.png', 'elevation_2048.bin', 'elevation_1024.bin', 'borders.json']
 const manifest = {
   generated: new Date().toISOString(),
-  raster: { width: 4096, height: 2048, projection: 'EPSG:4326 equirectangular', center: 0 },
+  raster: { width: 8192, height: 4096, projection: 'EPSG:4326 equirectangular', center: 0 },
   relief: { width: EW, height: EH, encoding: 'tangent normal x=east y=north z=outward, alpha=ocean', gain: RELIEF_GAIN },
-  elevation: { width: bw, height: bh, encoding: 'int16 little-endian metres, north-up, row 0 = +90°' },
+  elevation: { width: 2048, height: 1024, encoding: 'int16 little-endian metres, north-up, row 0 = +90°' },
   sources: [
-    { layer: 'albedo', dataset: 'Blue Marble: land surface, shallow water and shaded topography', provider: 'NASA Visible Earth', licence: 'public domain', url: SOURCES.albedo },
-    { layer: 'night', dataset: 'Black Marble / Earth at Night', provider: 'NASA Earth Observatory', licence: 'public domain', url: SOURCES.night },
+    { layer: 'albedo', dataset: 'Earth day map, 8192×4096 (based on NASA Blue Marble)', provider: 'Solar System Scope / INOVE', licence: 'CC BY 4.0', url: SOURCES.albedo },
+    { layer: 'night', dataset: 'Earth night map, 8192×4096 (based on NASA Black Marble)', provider: 'Solar System Scope / INOVE', licence: 'CC BY 4.0', url: SOURCES.night },
     { layer: 'terrain', dataset: 'Terrain Tiles (SRTM, NED, ETOPO1 terrarium encoding)', provider: 'Mapzen / AWS Open Data', licence: 'public domain / CC0', url: 'https://registry.opendata.aws/terrain-tiles/' },
     { layer: 'borders', dataset: 'Admin 0 boundary lines, 1:110m', provider: 'Natural Earth', licence: 'public domain', url: SOURCES.borders },
   ],

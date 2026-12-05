@@ -5,51 +5,72 @@
 An interactive Digital Earth: a planet you can explore, observe in time, and run simple
 physical and human systems on until it behaves like a world rather than a picture.
 
-**Status: M1 · Observe — implemented.** A real-data globe, computed daylight, and
-click-to-inspect geography. Dynamic weather (M2–M3) comes next.
+**Status: M2 · Simulate — implemented.** A real-data 8K globe, computed daylight, country
+selection, and a scenario simulator whose controls write directly into the planet's
+surface. Dynamic weather comes next.
 
 ATLAS is an independent project. Nothing here imports, copies or modifies NEUROCORE.
 
 ---
 
-## M1 — what you can do now
+## M2 — what you can do now
 
-- **Orbit a real Earth.** 4K NASA Blue Marble surface, city lights from Black Marble,
-  terrain relief from genuine elevation, Natural Earth boundaries, 15° graticule.
-- **See the actual day and night.** The terminator is computed from the real subsolar
-  point for the current UTC instant — no baked day map, no fake rotation.
-- **Click any place.** Latitude, longitude, elevation, local solar time, solar altitude
-  and daylight condition are read from the 1024 × 512 elevation field and a real
+- **Orbit a real Earth.** 8K NASA Blue Marble surface, 8K Black Marble city lights,
+  terrain relief from genuine elevation, Natural Earth countries and boundaries.
+- **See the actual day and night.** The terminator is computed from the simulated
+  subsolar point — no baked day map, no fake rotation.
+- **Select a country.** Click any landmass; a point-in-polygon test returns the state,
+  outlines it in amber, and shows its ISO code, continent and population.
+- **Inspect any place.** Latitude, longitude, elevation, local solar time, solar altitude
+  and daylight condition are read from the 2048 × 1024 elevation field and a real
   solar-position solver.
-- **Jump to coordinates.** Type `27.99, 86.93` and the camera flies there.
-- **Control the instrument.** Layers toggle independently; the HUD reports camera
-  altitude and the cursor's geodesic position.
+- **Run the planet.** Extinguish the sun. Accelerate time to 30 days per second. Kill
+  everyone but one. Flood the continents by 65 metres. Every control has a visible
+  consequence on the globe, and **Restore world** puts it back.
 
 Everything is computed locally at runtime. There is no tile server, no runtime API call,
 and no simulated data pretending to be measured.
 
-<img src="docs/elevation-field.png" alt="The 1024 × 512 elevation field used for relief and inspection" width="100%">
+<img src="docs/elevation-field.png" alt="The elevation field used for relief and inspection" width="100%">
 
-*The elevation field shipped with M1: Mapzen/AWS terrarium re-projected to an
-equal-angle 1024 × 512 grid, 1.4 km of vertical resolution, ~9.8 km horizontal
+*The elevation field shipped with ATLAS: Mapzen/AWS terrarium re-projected to an
+equal-angle 2048 × 1024 grid, 1.4 km of vertical resolution, ~9.8 km horizontal
 resolution at z4. Deep ocean is dark, Tibet and the Andes are bright.*
+
+## Scenario → visual consequence
+
+| Control | What changes on the planet |
+| --- | --- |
+| **Solar output** | Direct light, ocean specular and the atmosphere's limb glow scale with output. At 0% the planet is lit only by city lights and the ice advances. |
+| **Simulation clock** | The subsolar point moves with the simulated UTC date; the terminator sweeps west, seasons cycle, and 30 d/s turns a year into twelve seconds. |
+| **Population** | City-light intensity follows population. *Kill all but one* leaves a single amber survivor beacon on the selected place. |
+| **Sea level** | Water floods real elevation — not a flat overlay. *Flood +65 m* drowns the Netherlands, Bangladesh, Florida and the Amazon basin while the Andes and Tibet stay dry. |
+| **Temperature** *(emergent)* | A zero-dimensional energy balance relaxes toward `255 · S^0.25 − 240 °C`. Cooling advances ragged snow and sea ice; below −2 °C the whole planet freezes. |
+| **Restore world** | Sun, clock, population, sea level, survivor and country selection all return to the present day. |
+
+The ice edge is derived from temperature (15 °C → ~70° latitude, 0 °C → ~23°), and the
+flood, snow, city lights and survivor all live in the same surface shader — so they
+compose instead of covering each other up.
 
 ## Data — real vs derived
 
 | Layer | Source | Nature |
 | --- | --- | --- |
-| Surface | NASA Blue Marble, 4096 × 2048 (via three-globe mirror) | **Real imagery** |
-| City lights | NASA Black Marble, 4096 × 2048 | **Real imagery** |
+| Surface | NASA Blue Marble 8K, via Solar System Scope | **Real imagery**, CC BY 4.0 |
+| City lights | NASA Black Marble 8K, via Solar System Scope | **Real imagery**, CC BY 4.0 |
 | Elevation | Mapzen/AWS terrarium tiles, z4 (16 × 16), int16 metres | **Real measurements** |
+| Countries | Natural Earth 1:110m admin-0 | **Real vector data** + population |
 | Relief shading | Normals derived from that elevation field | Derived |
-| Boundaries | Natural Earth 1:110m admin-0 lines | **Real vector data** |
 | Graticule | Generated 15° network | Derived |
-| Daylight | Subsolar point from real UTC time and solar declination | Computed |
+| Daylight | Subsolar point from the simulation clock | Computed |
+| Temperature / ice | Zero-dimensional energy balance, 26 K pole gradient | Model |
 | Atmosphere | Analytic limb glow | Model |
 
 Known limits: terrain is sampled at ~9.8 km (z4), so relief is a regional-scale
-approximation; boundaries are 1:110m and generalised; the Mercator source covers ±85°
-so the last five degrees of latitude are clamped. No clouds or weather yet.
+approximation; countries are the 1:110m generalisation and point-in-polygon at the
+pixel; the Mercator source covers ±85°, so the last five degrees of latitude are clamped.
+The climate is a toy energy balance, not a general circulation model. No clouds or
+weather yet — that is M3.
 
 ## Run it
 
@@ -59,7 +80,7 @@ npm run dev      # http://localhost:5174
 npm run build
 ```
 
-The real datasets are committed under `public/earth/`, so the app runs offline.
+The real datasets are committed under `public/earth/` (~19 MB), so the app runs offline.
 `npm run data` re-downloads and rebuilds them with `tools/pipeline/build-earth.mjs`
 (Node + curl + ffmpeg, no npm dependencies).
 
@@ -69,58 +90,68 @@ The real datasets are committed under `public/earth/`, so the app runs offline.
 | --- | --- |
 | Drag | Orbit |
 | Wheel / pinch | Zoom |
-| Click | Inspect a place |
+| Click | Inspect a place and select its country |
 | `27.99, 86.93` + Go | Fly to coordinates |
 | Layers switches | Toggle relief, city lights, borders, graticule, atmosphere |
+| Sim panel | Solar, clock speed, population, sea level, presets |
 | Data & methods | Provenance, method and limitations |
 
 ## Architecture
 
 ```
 src/
-  engine/globe.ts      renderer, globe, layers, controls, picking, sun, camera readout
-  engine/shaders.ts    globe + atmosphere GLSL (relief normals, terminator, ocean specular)
-  lib/geo.ts           geodesy, solar position, formatting, coordinate parsing
+  engine/globe.ts      renderer, globe, layers, picking, countries, sim clock, climate
+  engine/shaders.ts    globe + atmosphere GLSL (relief, terminator, snow, flood, lights)
+  lib/geo.ts           geodesy, solar position, climate helpers, formatting
   store.ts             zustand UI/simulation state
-  ui/                  top bar, layers, place inspector, provenance, status
+  ui/                  top bar, layers, simulate, country, place, provenance, status
   App.tsx              shell, HUD, mobile sheets, engine wiring
 tools/pipeline/        offline reprojection and asset build
 public/earth/          committed real datasets + manifest with SHA-1s
 ```
 
 The renderer is deliberately plain three.js behind a thin class, separate from React.
-That keeps the door open for a quadtree tile engine in M2 without rewriting the UI.
+That keeps the door open for a quadtree tile engine in M3 without rewriting the UI.
 
 ## Verification — what was actually tested
 
 - TypeScript strict build clean; Vite production build clean.
-- GLSL compiled and linked in headless Chromium (four programs, no diagnostics).
 - Elevation field spot checks: Everest +5,371 m, Mariana −9,366 m, Sahara +729 m,
   Amazon +48 m, Antarctica +2,352 m.
-- Full locate flow tested through the UI: `27.99, 86.93` → +5,371 m elevation,
-  local solar 18:58 at 13:09 UTC, solar altitude −22.5°, condition Night.
-- Mobile layout tested at 390 × 844: no horizontal overflow, tab bar and sheets work.
+- Country click at the view centre returns **Niger** (ISO NER, Africa), highlights it and
+  opens the country card.
+- **Solar 0%:** sun uniform 0, temperature −52.6 °C after 1.7 s and −168.7 °C after 7 s,
+  ice line 0°, ice cover 100 %.
+- **30 d/s / 1 d/s:** simulation date advances from 5 Dec 13:41 UTC to 6 Dec 21:34 UTC
+  in 1.3 s at 1 d/s; **Pause** freezes the date.
+- **Kill all but one:** population 1, city-light uniform 0.0001, survivor set to the
+  selected place.
+- **Flood +65 m:** sea-level uniform 65 m.
+- **Restore world:** 14.9 °C, ice line 69.4°, present-day scenario, country and survivor
+  cleared, snow/temperature relax back.
+- Mobile 390 × 844: no horizontal overflow, five-tab bar, sheets work, sim controls fit.
+- Full locate flow through the UI: `27.99, 86.93` → +5,371 m elevation, local solar
+  18:58 at 13:09 UTC, solar altitude −22.5°, condition Night.
 
 **Known limitation of this development device:** headless Chromium on this phone
 segfaults its SwiftShader GPU process on any textured-sphere draw
 (`GPU process exited unexpectedly: exit_code=11`), so the globe itself could not be
-captured locally. Shader compilation and every data path were verified; the scene is
-verified by construction, not by pixels. Open the app on a real GPU to see it.
+captured locally. Shader compilation, uniforms and every data path were verified; the
+scene is verified by construction, not by pixels. Open the app on a real GPU to see it.
 
 ## Roadmap
 
-- **M2 — Time.** Scrub a UTC clock, seasons, a real day/night cycle, time-series layers.
 - **M3 — Weather.** The first living system: wind, cloud water, temperature and
   precipitation on a deterministic tick, rendered as moving fields.
 - **M4 — Biosphere.** Vegetation response, snow and ice, river discharge.
-- **M5 — Consequences.** Scenario presets that mutate state, with shareable state hashes.
+- **M5 — Consequences.** More scenarios and shareable state hashes.
 - **M6 — Scale.** Quadtree terrain from z0 to z10 and backend-served tiles.
 
 ## Provenance
 
-Blue Marble and Black Marble: NASA Earth Observatory, public domain. Terrain:
-Mapzen/AWS elevation tiles (SRTM, GMTED, NED and others). Boundaries: Natural Earth,
-public domain. Solar position: NOAA low-precision equations. Code: MIT — see
-[LICENSE](LICENSE).
+Blue Marble and Black Marble: NASA Earth Observatory; 8K derivative textures by
+Solar System Scope, CC BY 4.0. Terrain: Mapzen/AWS elevation tiles (SRTM, GMTED, NED
+and others). Countries and boundaries: Natural Earth, public domain. Solar position:
+NOAA low-precision equations. Code: MIT — see [LICENSE](LICENSE).
 
 Not a navigational, survey or operational forecasting tool.

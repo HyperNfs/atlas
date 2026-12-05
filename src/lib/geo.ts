@@ -107,3 +107,45 @@ export function parseLatLon(input: string): LatLon | null {
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null
   return { lat, lon }
 }
+
+/** Mean surface temperature for a given solar multiplier, °C. */
+export function equilibriumTemperature(solar: number): number {
+  if (solar <= 0.003) return -240
+  return 255 * Math.pow(solar, 0.25) + 33 - 273.15
+}
+
+/**
+ * Latitude where the annual mean falls to the freezing threshold, given a
+ * global mean in °C. Calibrated so 15 °C puts the ice edge near 70°, and
+ * 0° means the whole planet is below freezing (snowball).
+ */
+export function iceLineForTemp(tempC: number): number {
+  return Math.acos(THREE.MathUtils.clamp(1 - (tempC + 2) / 26, -1, 1)) * RAD
+}
+
+/** Fraction of the sphere covered by polar caps down to a latitude. */
+export function iceCoverForLine(latDeg: number): number {
+  return 1 - Math.sin(latDeg * DEG)
+}
+
+export function formatPopulation(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)} B`
+  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} M`
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)} k`
+  return `${Math.round(n)}`
+}
+
+export function formatDateUTC(date: Date): string {
+  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+}
+
+/** Point-in-ring test for [lon, lat] coordinates. */
+export function pointInRing(lon: number, lat: number, ring: number[][]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}

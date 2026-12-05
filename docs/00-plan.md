@@ -1,6 +1,6 @@
 # ATLAS — architecture plan v0.1
 
-Status: **M0 and M1 implemented.** (M2 in progress next.)
+Status: **M0, M1 and M2 implemented.** M3 (weather) next.
 
 The four open decisions were resolved by the operator:
 1. Visual language: cartographic instrument, not a game.
@@ -17,7 +17,7 @@ The four open decisions were resolved by the operator:
 | Look | real Earth, planet-to-ground navigation | M1 globe |
 | Time | one clock drives sun, seasons, snow, ice, vegetation | M2 timeline |
 | Forces | deterministic systems evolve world state | M3 layers |
-| Consequences | scenarios mutate state and are shareable | M5 scenarios |
+| Consequences | scenarios mutate state and are shareable | M2 scenario panel → M5 hashes |
 
 Anything that does not feed a loop is out of v1.
 
@@ -112,3 +112,22 @@ coordinates, contour scanlines, slow orbital motion. The globe is the logo.
 2. First living behaviour: weather/climate, biosphere seasons, or human activity?
 3. Mobile-first or desktop-first?
 4. Static-only, or a backend allowed later for tiles/feeds?
+
+## M2 implementation notes (landed)
+
+- **8K imagery.** Day and night maps are 8192 × 4096 (Solar System Scope / NASA, CC BY 4.0);
+  mobile falls back to 4096/2048 by GPU max texture size. Relief is 4096 × 2048 normals
+  from the same elevation; the elevation field is 2048 × 1024 int16.
+- **Scenario state.** `{solar, speed, population, seaLevel}` lives in the store and is
+  mirrored into `GlobeEngine`; the sim clock is `base + elapsed × speed`, with speeds
+  Pause / 1× / 1 h·s⁻¹ / 1 d·s⁻¹ / 30 d·s⁻¹.
+- **Climate.** Mean surface temperature relaxes toward `255·S^0.25 − 240 °C` (τ ≈ 5.5 s).
+  Ice edge = `acos(1 − (T + 2)/26)` (15 °C → ~70°, 0 °C → ~23°, ≤ −2 °C → snowball),
+  ice cover = `1 − sin(edge)`.
+- **Surface shader.** Snow and sea ice band with a ragged longitude edge; flood uses the
+  real elevation texture; city lights scale with population; a survivor beacon appears
+  when population ≤ 1; direct light, specular and atmosphere scale with solar output.
+- **Countries.** Natural Earth 1:110m polygons with per-polygon bounding boxes; click →
+  point-in-polygon → amber outline + country card; can host the last survivor.
+- **Visual QA constraint.** Headless Chromium on the dev phone crashes on textured-sphere
+  draws, so shader visuals are verified by construction and numeric state, not pixels.
