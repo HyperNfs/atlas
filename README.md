@@ -1,13 +1,35 @@
-# ATLAS
+<div align="center">
+  <img src="docs/hero-globe.png" alt="ATLAS — a real-data Earth lit by a computed sun" width="100%" />
+</div>
 
-**A True Living Adaptive Simulation.**
+<h1 align="center">ATLAS</h1>
+<p align="center"><b>A True Living Adaptive Simulation.</b></p>
+
+<p align="center">
+  <a href="https://hypernfs.github.io/atlas/"><b>Launch ATLAS →</b></a>
+  &nbsp;·&nbsp;
+  <a href="#run-it">Run locally</a>
+  &nbsp;·&nbsp;
+  <a href="docs/00-plan.md">Architecture</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/HyperNfs/atlas/actions/workflows/deploy.yml"><img alt="Deploy" src="https://github.com/HyperNfs/atlas/actions/workflows/deploy.yml/badge.svg" /></a>
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-4fe3c9?style=flat-square" />
+  <img alt="three.js" src="https://img.shields.io/badge/three.js-r170-4fe3c9?style=flat-square" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-4fe3c9?style=flat-square" />
+  <img alt="License MIT" src="https://img.shields.io/badge/licence-MIT-ffb45c?style=flat-square" />
+</p>
 
 An interactive Digital Earth: a planet you can explore, observe in time, and run simple
 physical and human systems on until it behaves like a world rather than a picture.
 
-**Status: M2 · Simulate — implemented.** A real-data 8K globe, computed daylight, country
-selection, and a scenario simulator whose controls write directly into the planet's
-surface. Dynamic weather comes next.
+**Status: M2 · Simulate — implemented and hosted.** A real-data 8K globe, computed
+daylight, country selection, and a scenario simulator whose controls write directly into
+the planet's surface. Dynamic weather comes next.
+
+> The hero image is an offline render of the shipped 8K imagery, elevation normals and the
+> same day/night lighting model — not a screenshot of another planet.
 
 ATLAS is an independent project. Nothing here imports, copies or modifies NEUROCORE.
 
@@ -73,6 +95,8 @@ The climate is a toy energy balance, not a general circulation model. No clouds 
 weather yet — that is M3.
 
 ## Run it
+
+Live: **https://hypernfs.github.io/atlas/**
 
 ```bash
 npm install

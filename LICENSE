@@ -20,6 +20,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Data included in public/earth/ is not covered by this licence: NASA Blue
-Marble / Black Marble are public domain, Mapzen terrain tiles derive from
-public-domain elevation products, Natural Earth is public domain.
+---
+
+Data notice: the imagery, terrain, country boundaries and derived fields under
+public/earth/ are not part of the MIT-licensed source and remain under their own
+licences — NASA / Solar System Scope (CC BY 4.0), Mapzen / AWS Open Data, and
+Natural Earth (public domain). See public/earth/manifest.json.
