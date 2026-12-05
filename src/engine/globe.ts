@@ -422,6 +422,11 @@ export class GlobeEngine {
       uSurvivorOn: { value: 0 },
     }
     const geometry = new THREE.SphereGeometry(1, this.compact ? 160 : 288, this.compact ? 80 : 144)
+    // three's SphereGeometry puts u=0.25 at lon 0 (+Z). Shift so equirectangular
+    // imagery, country lines and our lat/lon math all agree on where Greenwich is.
+    const uvs = geometry.attributes.uv as THREE.BufferAttribute
+    for (let i = 0; i < uvs.count; i++) uvs.setX(i, (uvs.getX(i) + 0.25) % 1)
+    uvs.needsUpdate = true
     const material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: globeVertex,
