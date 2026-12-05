@@ -1,0 +1,84 @@
+{
+  "generated": "2026-12-05T12:50:54.180Z",
+  "raster": {
+    "width": 4096,
+    "height": 2048,
+    "projection": "EPSG:4326 equirectangular",
+    "center": 0
+  },
+  "relief": {
+    "width": 2048,
+    "height": 1024,
+    "encoding": "tangent normal x=east y=north z=outward, alpha=ocean",
+    "gain": 2.5
+  },
+  "elevation": {
+    "width": 1024,
+    "height": 512,
+    "encoding": "int16 little-endian metres, north-up, row 0 = +90°"
+  },
+  "sources": [
+    {
+      "layer": "albedo",
+      "dataset": "Blue Marble: land surface, shallow water and shaded topography",
+      "provider": "NASA Visible Earth",
+      "licence": "public domain",
+      "url": "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
+    },
+    {
+      "layer": "night",
+      "dataset": "Black Marble / Earth at Night",
+      "provider": "NASA Earth Observatory",
+      "licence": "public domain",
+      "url": "https://unpkg.com/three-globe/example/img/earth-night.jpg"
+    },
+    {
+      "layer": "terrain",
+      "dataset": "Terrain Tiles (SRTM, NED, ETOPO1 terrarium encoding)",
+      "provider": "Mapzen / AWS Open Data",
+      "licence": "public domain / CC0",
+      "url": "https://registry.opendata.aws/terrain-tiles/"
+    },
+    {
+      "layer": "borders",
+      "dataset": "Admin 0 boundary lines, 1:110m",
+      "provider": "Natural Earth",
+      "licence": "public domain",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_boundary_lines_land.geojson"
+    }
+  ],
+  "files": {
+    "albedo_4096.jpg": {
+      "bytes": 1461877,
+      "sha1": "b880c8b380ba"
+    },
+    "albedo_2048.jpg": {
+      "bytes": 306726,
+      "sha1": "2f19b5d5ac6e"
+    },
+    "night_4096.jpg": {
+      "bytes": 715000,
+      "sha1": "ffaa35fffa10"
+    },
+    "night_2048.jpg": {
+      "bytes": 181933,
+      "sha1": "4b4dccb80aed"
+    },
+    "relief_2048.png": {
+      "bytes": 721867,
+      "sha1": "449361a52ba8"
+    },
+    "relief_1024.png": {
+      "bytes": 285888,
+      "sha1": "8b1a8801635e"
+    },
+    "elevation_1024.bin": {
+      "bytes": 1048576,
+      "sha1": "8a4ae6ccb526"
+    },
+    "borders.json": {
+      "bytes": 42338,
+      "sha1": "fa5cf73d139f"
+    }
+  }
+}
