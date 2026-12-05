@@ -124,9 +124,11 @@ export class GlobeEngine {
     this.layers = layers
     this.compact = window.matchMedia('(max-width: 900px)').matches
 
-    if (!document.createElement('canvas').getContext('webgl2')) {
+    const probe = document.createElement('canvas').getContext('webgl2')
+    if (!probe) {
       throw new Error('WebGL 2 is required. This browser or device does not expose a GPU-backed canvas.')
     }
+    probe.getExtension('WEBGL_lose_context')?.loseContext()
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -675,7 +677,9 @@ export class GlobeEngine {
   }
 
   private onContextRestored = (): void => {
-    this.cb.onError('The GPU context was restored. Reload the page to rebuild the globe.')
+    // three re-uploads its resources on restore; clear the message and keep the simulation alive.
+    this.cb.onError('')
+    this.cb.onReady()
   }
 
   private buildLandHistogram(): void {
