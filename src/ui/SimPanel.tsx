@@ -1,5 +1,5 @@
 import { formatDateUTC, formatPopulation } from '../lib/geo'
-import { BASE_POPULATION, DEFAULT_SCENARIO, useAtlas } from '../store'
+import { BASE_POPULATION, useAtlas } from '../store'
 
 const SPEEDS = [
   { label: 'Pause', value: 0 },
@@ -64,10 +64,10 @@ export function SimPanel({ onRestoreWorld }: Props) {
           onChange={(e) => setScenario({ solar: Number(e.target.value) / 100 })}
         />
         <div className="sim-row">
-          <button className="ghost-btn small" onClick={() => setScenario({ solar: 0 })}>
+          <button className="ghost-btn small" disabled={sunOff} onClick={() => setScenario({ solar: 0 })}>
             Extinguish sun
           </button>
-          <button className="ghost-btn small" onClick={() => setScenario({ solar: 1 })}>
+          <button className="ghost-btn small" disabled={!sunOff} onClick={() => setScenario({ solar: 1 })}>
             Restore sun
           </button>
         </div>
@@ -105,6 +105,7 @@ export function SimPanel({ onRestoreWorld }: Props) {
           step={1}
           value={populationToLog(scenario.population)}
           aria-label="Population"
+          aria-valuetext={`${formatPopulation(scenario.population)} people`}
           onChange={(e) => setScenario({ population: logToPopulation(Number(e.target.value)) })}
         />
         <div className="sim-row">
@@ -133,7 +134,8 @@ export function SimPanel({ onRestoreWorld }: Props) {
           max={120}
           step={1}
           value={scenario.seaLevel}
-          aria-label="Sea level"
+          aria-label="Sea level relative to today"
+          aria-valuetext={`${scenario.seaLevel > 0 ? '+' : ''}${scenario.seaLevel} metres`}
           onChange={(e) => setScenario({ seaLevel: Number(e.target.value) })}
         />
         <div className="sim-row">
@@ -159,16 +161,16 @@ export function SimPanel({ onRestoreWorld }: Props) {
           <span>Ice cover</span>
           <b>{Math.round(sim.iceCover * 100)}%</b>
         </div>
+        <div>
+          <span>Land flooded</span>
+          <b>{sim.landFlooded > 0 ? `${(sim.landFlooded * 100).toFixed(1)}%` : '—'}</b>
+        </div>
       </div>
 
       <div className="sim-row presets">
         <button
           className="ghost-btn small"
-          onClick={() => {
-            setScenario({ ...DEFAULT_SCENARIO })
-            setSurvivor(null)
-            onRestoreWorld()
-          }}
+          onClick={onRestoreWorld}
         >
           Restore world
         </button>

@@ -47,21 +47,29 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const engine = new GlobeEngine(
-      canvas,
-      {
-        onPlace: (p) => useAtlas.getState().setPlace(p),
-        onHover: (h) => useAtlas.getState().setHover(h),
-        onCamera: (c) => useAtlas.getState().setCamera(c),
-        onFps: (f) => useAtlas.getState().setFps(f),
-        onProgress: (p) => useAtlas.getState().setProgress(p),
-        onReady: () => useAtlas.getState().setReady(true),
-        onError: (m) => useAtlas.getState().setError(m),
-        onCountry: (c) => useAtlas.getState().setCountry(c),
-        onSim: (s) => useAtlas.getState().setSim(s),
-      },
-      useAtlas.getState().layers,
-    )
+    let engine: GlobeEngine
+    try {
+      engine = new GlobeEngine(
+        canvas,
+        {
+          onPlace: (p) => useAtlas.getState().setPlace(p),
+          onHover: (h) => useAtlas.getState().setHover(h),
+          onCamera: (c) => useAtlas.getState().setCamera(c),
+          onFps: (f) => useAtlas.getState().setFps(f),
+          onProgress: (p) => useAtlas.getState().setProgress(p),
+          onReady: () => useAtlas.getState().setReady(true),
+          onError: (m) => useAtlas.getState().setError(m),
+          onCountry: (c) => useAtlas.getState().setCountry(c),
+          onSim: (s) => useAtlas.getState().setSim(s),
+        },
+        useAtlas.getState().layers,
+      )
+    } catch (error) {
+      useAtlas.getState().setError(
+        error instanceof Error ? error.message : 'The globe renderer could not be created.',
+      )
+      return
+    }
     engineRef.current = engine
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__atlas = engine
     void engine.start()
@@ -93,9 +101,10 @@ export default function App() {
 
   const locate = useCallback(
     (lat: number, lon: number) => {
-      const elevation = engineRef.current?.sampleElevation(lat, lon) ?? 0
-      setPlace({ lat, lon, elevation })
-      engineRef.current?.flyTo(lat, lon)
+      const engine = engineRef.current
+      setPlace({ lat, lon, elevation: engine?.sampleElevation(lat, lon) ?? 0 })
+      useAtlas.getState().setCountry(engine?.selectCountryAt(lat, lon) ?? null)
+      engine?.flyTo(lat, lon)
       setPane('globe')
     },
     [setPlace],
@@ -141,6 +150,9 @@ export default function App() {
 
   return (
     <div className={`app ${aboutOpen ? 'modal-open' : ''}`}>
+      <a className="skip-link" href="#stage">
+        Skip to globe
+      </a>
       <TopBar />
 
       <main className="work">
@@ -148,8 +160,12 @@ export default function App() {
           <LayersPanel />
         </aside>
 
-        <section className="stage">
-          <canvas ref={canvasRef} className="globe-canvas" aria-label="Interactive simulated globe" />
+        <section className="stage" id="stage" tabIndex={-1} aria-label="Globe viewport">
+          <canvas
+            ref={canvasRef}
+            className="globe-canvas"
+            aria-label="Interactive simulated globe. Drag to orbit, scroll to zoom, click to inspect a place."
+          />
           <div className="stage-vignette" aria-hidden="true" />
 
           <div className="stage-top">
@@ -167,9 +183,9 @@ export default function App() {
             </div>
           </div>
 
-          <div className={`stage-state ${sunOff ? 'sun-off' : ''}`}>
+          <div className={`stage-state ${sunOff ? 'sun-off' : ''} ${sim.temperature < 0 ? 'cold' : ''}`}>
             <span className="ss-sun">{sunOff ? 'SUN OFFLINE' : `SUN ${Math.round(scenario.solar * 100)}%`}</span>
-            <span>{sim.temperature.toFixed(1)} °C</span>
+            <span className="ss-temp">{sim.temperature.toFixed(1)} °C</span>
             <span>ICE {Math.round(sim.iceCover * 100)}%</span>
             {country && <span className="ss-country">{country.name}</span>}
           </div>
@@ -256,6 +272,7 @@ export default function App() {
           <button
             key={tab.key}
             className={pane === tab.key || (tab.key === 'data' && aboutOpen) ? 'on' : ''}
+            aria-current={pane === tab.key || (tab.key === 'data' && aboutOpen) ? 'page' : undefined}
             onClick={() => openTab(tab.key)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">

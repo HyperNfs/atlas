@@ -93,11 +93,13 @@ coordinates, contour scanlines, slow orbital motion. The globe is the logo.
 - **M0** identity + shell — **done**.
 - **M1** real globe — **done**: basemap, terrain normals, atmosphere, orbit, real-data
   inspection, computed terminator, mobile sheets.
-- **M2** time: scrub clock, timeline, seasons, time-series layers.
-- **M3** living layers: climate/biosphere fields evolving on tick.
-- **M4** inspection: click → place dossier with sources.
-- **M5** scenarios: sea level, warming, growth; deterministic share links.
-- **M6** streaming/feeds: remote tiles, live weather/earthquakes, backend.
+- **M2** simulate — **done**: scenario state, simulation clock, 8K imagery, country
+  selection, population/sea-level/solar interventions and a climate response.
+- **M3** weather: the first living system — wind, cloud water, temperature and
+  precipitation on a deterministic tick, rendered as moving fields.
+- **M4** biosphere: vegetation response, snow/ice persistence, river discharge.
+- **M5** consequences: more scenarios, deterministic share links.
+- **M6** scale: quadtree terrain and an optional backend for tiles/feeds.
 
 ## 5. Risks / non-goals
 
@@ -106,12 +108,12 @@ coordinates, contour scanlines, slow orbital motion. The globe is the logo.
 - Licences: manifest + credits view from day one.
 - v1 is not a GCM, not multiplayer, not photoreal cities, not live satellite video.
 
-## 6. Open decisions
+## 6. Decisions (resolved)
 
-1. Fidelity vs aesthetics: plausible stylised Earth or photoreal satellite?
-2. First living behaviour: weather/climate, biosphere seasons, or human activity?
-3. Mobile-first or desktop-first?
-4. Static-only, or a backend allowed later for tiles/feeds?
+1. **Scientific realism**, anchored in real datasets; derived fields are labelled.
+2. **Dynamic weather** is the first living behaviour (M3).
+3. **Desktop-first**, with a genuinely usable mobile layout (sheets + tab bar).
+4. **Static now**, with a clean engine seam for backend tiles/feeds later.
 
 ## M2 implementation notes (landed)
 

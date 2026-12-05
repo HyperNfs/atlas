@@ -8,6 +8,7 @@ interface Props {
 
 export function CountryPanel({ onCenter, onSurvivor }: Props) {
   const country = useAtlas((s) => s.country)
+  const survivor = useAtlas((s) => s.survivor)
   const setCountry = useAtlas((s) => s.setCountry)
 
   if (!country) return null
@@ -29,6 +30,9 @@ export function CountryPanel({ onCenter, onSurvivor }: Props) {
         <div className="country-meta">
           <span className="tag real">ISO {country.iso}</span>
           <span>{country.continent}</span>
+          {survivor && Math.abs(survivor.lat - country.lat) < 0.01 && Math.abs(survivor.lon - country.lon) < 0.01 && (
+            <span className="tag survivor">Last survivor</span>
+          )}
         </div>
 
         <div className="stat-grid">

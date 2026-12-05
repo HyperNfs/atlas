@@ -43,6 +43,8 @@ export interface SimReadout {
   temperature: number
   iceLine: number
   iceCover: number
+  /** Fraction of ice-free land submerged at the current sea level. */
+  landFlooded: number
 }
 
 export interface CountryInfo {
@@ -104,7 +106,7 @@ export const useAtlas = create<AtlasState>((set) => ({
   camera: { lat: 0, lon: 0, altKm: 0 },
   aboutOpen: false,
   scenario: { ...DEFAULT_SCENARIO },
-  sim: { date: Date.now(), temperature: 15, iceLine: 70, iceCover: 0.06 },
+  sim: { date: Date.now(), temperature: 15, iceLine: 70, iceCover: 0.06, landFlooded: 0 },
   country: null,
   survivor: null,
   setReady: (ready) => set({ ready }),

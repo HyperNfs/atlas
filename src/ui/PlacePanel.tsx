@@ -100,7 +100,7 @@ export function PlacePanel({ onLocate, onReset }: Props) {
           </div>
 
           <div className="coord-line">
-            <span>RAS</span> {formatCoord(place.lat, place.lon)}
+            <span>WGS 84</span> {formatCoord(place.lat, place.lon)}
           </div>
         </div>
       ) : (
@@ -135,12 +135,16 @@ export function PlacePanel({ onLocate, onReset }: Props) {
             inputMode="text"
             autoComplete="off"
             spellCheck={false}
+            aria-invalid={invalid}
+            aria-describedby="locate-hint"
           />
           <button type="submit" className="teal-btn">
             Go
           </button>
         </div>
-        <span className="form-hint">{invalid ? 'Use latitude, longitude — e.g. 40.71, -74.00' : 'Decimal degrees · WGS 84'}</span>
+        <span className="form-hint" id="locate-hint" aria-live="polite">
+          {invalid ? 'Use latitude, longitude — e.g. 40.71, -74.00' : 'Decimal degrees · WGS 84'}
+        </span>
       </form>
 
       <div className="sun-card">

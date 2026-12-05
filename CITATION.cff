@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use ATLAS in teaching, research or a project, cite this repository."
+title: "ATLAS — A True Living Adaptive Simulation"
+abstract: >-
+  A real-data interactive Digital Earth: 8K satellite imagery, genuine elevation,
+  1:110m boundaries, computed solar daylight, country picking, and a scenario
+  simulator whose interventions alter the rendered planet.
+authors:
+  - name: HyperNfs
+    website: https://github.com/HyperNfs
+version: 0.2.0
+date-released: 2026-12-05
+url: https://github.com/HyperNfs/atlas
+repository-code: https://github.com/HyperNfs/atlas
+license: MIT
+keywords:
+  - earth
+  - simulation
+  - gis
+  - three.js
+  - visualization

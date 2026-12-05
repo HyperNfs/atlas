@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/HyperNfs/atlas/actions/workflows/deploy.yml"><img alt="Deploy" src="https://github.com/HyperNfs/atlas/actions/workflows/deploy.yml/badge.svg" /></a>
+  <a href="https://github.com/HyperNfs/atlas/releases"><img alt="Release" src="https://img.shields.io/badge/release-v0.2.0-7fb0ff?style=flat-square" /></a>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-4fe3c9?style=flat-square" />
   <img alt="three.js" src="https://img.shields.io/badge/three.js-r170-4fe3c9?style=flat-square" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-4fe3c9?style=flat-square" />
@@ -56,7 +57,7 @@ and no simulated data pretending to be measured.
 <img src="docs/elevation-field.png" alt="The elevation field used for relief and inspection" width="100%">
 
 *The elevation field shipped with ATLAS: Mapzen/AWS terrarium re-projected to an
-equal-angle 2048 × 1024 grid, 1.4 km of vertical resolution, ~9.8 km horizontal
+equal-angle 2048 × 1024 grid, int16 metres with 1 m vertical steps, ~9.8 km horizontal
 resolution at z4. Deep ocean is dark, Tibet and the Andes are bright.*
 
 ## Scenario → visual consequence
@@ -66,7 +67,7 @@ resolution at z4. Deep ocean is dark, Tibet and the Andes are bright.*
 | **Solar output** | Direct light, ocean specular and the atmosphere's limb glow scale with output. At 0% the planet is lit only by city lights and the ice advances. |
 | **Simulation clock** | The subsolar point moves with the simulated UTC date; the terminator sweeps west, seasons cycle, and 30 d/s turns a year into twelve seconds. |
 | **Population** | City-light intensity follows population. *Kill all but one* leaves a single amber survivor beacon on the selected place. |
-| **Sea level** | Water floods real elevation — not a flat overlay. *Flood +65 m* drowns the Netherlands, Bangladesh, Florida and the Amazon basin while the Andes and Tibet stay dry. |
+| **Sea level** | Water floods real elevation — not a flat overlay. *Flood +65 m* drowns the Netherlands, Bangladesh, Florida and the Amazon basin while the Andes and Tibet stay dry. The *Land flooded* readout is computed from the same elevation histogram. |
 | **Temperature** *(emergent)* | A zero-dimensional energy balance relaxes toward `255 · S^0.25 − 240 °C`. Cooling advances ragged snow and sea ice; below −2 °C the whole planet freezes. |
 | **Restore world** | Sun, clock, population, sea level, survivor and country selection all return to the present day. |
 
@@ -85,14 +86,17 @@ compose instead of covering each other up.
 | Relief shading | Normals derived from that elevation field | Derived |
 | Graticule | Generated 15° network | Derived |
 | Daylight | Subsolar point from the simulation clock | Computed |
-| Temperature / ice | Zero-dimensional energy balance, 26 K pole gradient | Model |
+| Land flooded | Cumulative histogram of the elevation field | Derived |
+| Temperature / ice | Zero-dimensional energy balance + calibrated latitude ice-line | Model |
 | Atmosphere | Analytic limb glow | Model |
 
 Known limits: terrain is sampled at ~9.8 km (z4), so relief is a regional-scale
-approximation; countries are the 1:110m generalisation and point-in-polygon at the
-pixel; the Mercator source covers ±85°, so the last five degrees of latitude are clamped.
-The climate is a toy energy balance, not a general circulation model. No clouds or
-weather yet — that is M3.
+approximation; the 2048 × 1024 grid is interpolated from that mosaic. Countries are the
+1:110m generalisation, and point-in-polygon runs at label precision (0.001°). The
+Mercator source covers ±85°, so the last five degrees of latitude are clamped. The
+climate is a zero-dimensional energy balance with a prescribed ice-line response — it
+is not a general circulation model and makes no forecast. No clouds or weather yet —
+that is M3.
 
 ## Run it
 
@@ -139,7 +143,11 @@ That keeps the door open for a quadtree tile engine in M3 without rewriting the 
 
 ## Verification — what was actually tested
 
-- TypeScript strict build clean; Vite production build clean.
+- TypeScript strict build clean; Vite production build clean (React/three split into
+  cacheable chunks).
+- Hosted build (GitHub Pages) exercised end to end: 8K imagery, country picking,
+  simulation clock and scenario controls all load and respond; assets are byte-checked
+  (albedo_8192 4,565,076 B, countries.json 195,873 B).
 - Elevation field spot checks: Everest +5,371 m, Mariana −9,366 m, Sahara +729 m,
   Amazon +48 m, Antarctica +2,352 m.
 - Country click at the view centre returns **Niger** (ISO NER, Africa), highlights it and
@@ -150,12 +158,20 @@ That keeps the door open for a quadtree tile engine in M3 without rewriting the 
   in 1.3 s at 1 d/s; **Pause** freezes the date.
 - **Kill all but one:** population 1, city-light uniform 0.0001, survivor set to the
   selected place.
-- **Flood +65 m:** sea-level uniform 65 m.
+- **Flood +65 m:** sea-level uniform 65 m and **9.0 % of land submerged** (histogram of
+  the shipped elevation field; 0 % at present sea level, 2.5 % at +20 m).
+- **Locate:** `27.99, 86.93` selects Nepal via point-in-polygon, not only a marker.
+- **Failure path:** a lost or missing WebGL 2 context shows the error panel instead of a
+  silent blank stage.
 - **Restore world:** 14.9 °C, ice line 69.4°, present-day scenario, country and survivor
   cleared, snow/temperature relax back.
-- Mobile 390 × 844: no horizontal overflow, five-tab bar, sheets work, sim controls fit.
+- Mobile 390 × 844 and 360 × 800: no horizontal overflow, five-tab bar, sheets work,
+  sim controls fit, sheets no longer peek above the tab bar when closed.
 - Full locate flow through the UI: `27.99, 86.93` → +5,371 m elevation, local solar
   18:58 at 13:09 UTC, solar altitude −22.5°, condition Night.
+- Live site, 5 Dec 2026: clicking the stage returns Niger; *Extinguish sun* yields
+  `SUN OFFLINE / −149.2 °C / ICE 100%` (the asymptotic −240 °C is approached over
+  minutes of simulated relaxation).
 
 **Known limitation of this development device:** headless Chromium on this phone
 segfaults its SwiftShader GPU process on any textured-sphere draw

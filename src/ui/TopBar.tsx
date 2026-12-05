@@ -39,8 +39,10 @@ export function TopBar() {
           <i className={`live-dot ${ready ? 'on' : ''}`} />
           M2 · SIMULATE
         </span>
-        <span className="clock">
-          <b>{formatUtc(now)}</b> UTC
+        <span className={`clock ${speed === 0 ? 'paused' : ''}`} title="Simulated UTC">
+          <time dateTime={now.toISOString()}>
+            <b>{formatUtc(now)}</b> UTC
+          </time>
           <em>{speedLabel(speed)}</em>
         </span>
         <span className="subsolar">

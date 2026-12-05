@@ -12,7 +12,7 @@ const LAYERS: Array<{ key: keyof Layers; name: string; note: string; tag: string
 const DATA = [
   { name: 'Blue Marble', spec: '8192 × 4096 · JPG', tag: 'REAL' },
   { name: 'Black Marble', spec: '8192 × 4096 · JPG', tag: 'REAL' },
-  { name: 'Terrain normals', spec: '4096 × 2048 · PNG', tag: 'REAL' },
+  { name: 'Terrain normals', spec: '4096 × 2048 · PNG', tag: 'DERIVED' },
   { name: 'Elevation field', spec: '2048 × 1024 · Int16', tag: 'REAL' },
   { name: 'Countries', spec: '1:110m · 177 states', tag: 'REAL' },
 ]
@@ -70,6 +70,7 @@ export function LayersPanel() {
           <div className="data-row" key={d.name}>
             <span className="data-name">{d.name}</span>
             <span className="data-spec">{d.spec}</span>
+            <span className={`tag ${d.tag.toLowerCase()}`}>{d.tag}</span>
           </div>
         ))}
       </div>
@@ -84,7 +85,7 @@ export function LayersPanel() {
 
       <div className="panel-foot">
         <span className="foot-dot" />
-        Assets served locally · no runtime API calls
+        All assets local · no runtime API
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useAtlas } from '../store'
 
 const REAL = [
@@ -18,9 +18,11 @@ const DERIVED = [
 export function AboutModal() {
   const open = useAtlas((s) => s.aboutOpen)
   const setAbout = useAtlas((s) => s.setAbout)
+  const closeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
+    closeRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setAbout(false)
     }
@@ -38,7 +40,7 @@ export function AboutModal() {
             <div className="eyebrow">Provenance</div>
             <h2>Data &amp; methods</h2>
           </div>
-          <button className="icon-btn" aria-label="Close" onClick={() => setAbout(false)}>
+          <button ref={closeRef} className="icon-btn" aria-label="Close" onClick={() => setAbout(false)}>
             ×
           </button>
         </div>
@@ -116,7 +118,7 @@ export function AboutModal() {
         </div>
 
         <div className="modal-foot">
-          <span>ATLAS · M2 · SIMULATE</span>
+          <span>ATLAS · v{__APP_VERSION__} · M2 · SIMULATE</span>
           <span>All layers are served from local assets</span>
         </div>
       </div>

@@ -10,7 +10,7 @@ export function StatusBar() {
       <span className="status-left">NASA BLUE MARBLE · BLACK MARBLE · MAPZEN TERRAIN · NATURAL EARTH</span>
       <span className="status-right">
         <i className={`live-dot ${ready ? 'on' : ''}`} />
-        SIM CLOCK {speed === 0 ? 'PAUSED' : 'RUNNING'} · {ready ? `${fps} FPS` : 'LOADING'}
+        ATLAS {__APP_VERSION__} · SIM CLOCK {speed === 0 ? 'PAUSED' : 'RUNNING'} · {ready ? `${fps} FPS` : 'LOADING'}
       </span>
     </footer>
   )

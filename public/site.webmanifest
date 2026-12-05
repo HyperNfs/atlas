@@ -1,0 +1,13 @@
+{
+  "name": "ATLAS — A True Living Adaptive Simulation",
+  "short_name": "ATLAS",
+  "description": "A real-data Digital Earth you can explore, cool, flood and depopulate.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050a12",
+  "theme_color": "#050a12",
+  "icons": [
+    { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

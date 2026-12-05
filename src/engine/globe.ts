@@ -89,6 +89,8 @@ export class GlobeEngine {
   private atmosphereUniforms: Record<string, THREE.IUniform> | null = null
 
   private elevation: Int16Array | null = null
+  private landHistogram: Uint32Array | null = null
+  private landTotal = 0
   private layers: Layers
   private sun = new THREE.Vector3(1, 0, 0)
   private tween: Tween | null = null
@@ -122,6 +124,10 @@ export class GlobeEngine {
     this.layers = layers
     this.compact = window.matchMedia('(max-width: 900px)').matches
 
+    if (!document.createElement('canvas').getContext('webgl2')) {
+      throw new Error('WebGL 2 is required. This browser or device does not expose a GPU-backed canvas.')
+    }
+
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: !this.compact,
@@ -151,6 +157,8 @@ export class GlobeEngine {
     canvas.addEventListener('pointermove', this.onPointerMove)
     canvas.addEventListener('pointerup', this.onPointerUp)
     canvas.addEventListener('pointerleave', this.onPointerLeave)
+    canvas.addEventListener('webglcontextlost', this.onContextLost, false)
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored, false)
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     if (canvas.parentElement) this.resizeObserver.observe(canvas.parentElement)
@@ -196,6 +204,7 @@ export class GlobeEngine {
       }
 
       this.elevation = new Int16Array(elevBuffer)
+      this.buildLandHistogram()
       this.cb.onProgress(0.52)
       this.buildGlobe(albedo, night, relief, this.buildElevationTexture())
       this.cb.onProgress(0.62)
@@ -325,6 +334,13 @@ export class GlobeEngine {
     return this.elevationAt(clampLat(lat), lon)
   }
 
+  /** Point-in-polygon at a coordinate, with the same highlight a click produces. */
+  selectCountryAt(lat: number, lon: number): CountryInfo | null {
+    const country = this.countryAt(lat, lon) as CountryRecord | null
+    this.drawCountry(country)
+    return country as CountryInfo | null
+  }
+
   countryAt(lat: number, lon: number): CountryInfo | null {
     for (const country of this.countries) {
       for (let i = 0; i < country.polygons.length; i++) {
@@ -381,6 +397,7 @@ export class GlobeEngine {
       temperature: this.temperature,
       iceLine: this.iceLine,
       iceCover: iceCoverForLine(this.iceLine),
+      landFlooded: this.floodedFraction(this.scenario.seaLevel),
     })
   }
 
@@ -649,9 +666,38 @@ export class GlobeEngine {
     const hit = this.pick(event)
     if (!hit) return
     this.cb.onPlace(hit)
-    const country = this.countryAt(hit.lat, hit.lon) as CountryRecord | null
-    this.drawCountry(country)
-    this.cb.onCountry(country)
+    this.cb.onCountry(this.selectCountryAt(hit.lat, hit.lon))
+  }
+
+  private onContextLost = (event: Event): void => {
+    event.preventDefault()
+    this.cb.onError('The GPU context was lost. Reload the page to rebuild the globe — if it repeats, try a browser with hardware WebGL.')
+  }
+
+  private onContextRestored = (): void => {
+    this.cb.onError('The GPU context was restored. Reload the page to rebuild the globe.')
+  }
+
+  private buildLandHistogram(): void {
+    if (!this.elevation) return
+    const histogram = new Uint32Array(9001)
+    let total = 0
+    for (let i = 0; i < this.elevation.length; i++) {
+      const value = this.elevation[i]
+      if (value > 0) {
+        total++
+        if (value < histogram.length) histogram[value]++
+      }
+    }
+    for (let i = 1; i < histogram.length; i++) histogram[i] += histogram[i - 1]
+    this.landHistogram = histogram
+    this.landTotal = total
+  }
+
+  private floodedFraction(seaLevel: number): number {
+    if (!this.landHistogram || this.landTotal === 0 || seaLevel <= 0) return 0
+    const index = Math.min(this.landHistogram.length - 1, Math.floor(seaLevel))
+    return this.landHistogram[index] / this.landTotal
   }
 
   private onPointerLeave = (): void => {
@@ -727,6 +773,8 @@ export class GlobeEngine {
     this.canvas.removeEventListener('pointermove', this.onPointerMove)
     this.canvas.removeEventListener('pointerup', this.onPointerUp)
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave)
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.resizeObserver?.disconnect()
     this.controls.dispose()
     this.traverseTextures(this.scene)

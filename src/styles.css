@@ -26,11 +26,13 @@ html,
 body,
 #root {
   height: 100%;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
   background: var(--ink);
+  overscroll-behavior: none;
   color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -52,8 +54,33 @@ button {
 }
 
 :focus-visible {
-  outline: 1px solid var(--teal);
+  outline: 2px solid var(--teal);
   outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(79, 227, 201, 0.28);
+  color: #fff;
+}
+
+.skip-link {
+  position: fixed;
+  top: -60px;
+  left: 14px;
+  z-index: 200;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--teal);
+  color: #04120f;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  transition: top 0.18s var(--ease);
+}
+
+.skip-link:focus {
+  top: 10px;
 }
 
 .app {
@@ -376,6 +403,12 @@ button {
   background: rgba(127, 178, 255, 0.05);
 }
 
+.tag.survivor {
+  color: var(--amber);
+  border-color: rgba(255, 180, 92, 0.4);
+  background: rgba(255, 180, 92, 0.08);
+}
+
 .tag.model {
   color: var(--amber);
   border-color: rgba(255, 180, 92, 0.25);
@@ -421,12 +454,18 @@ button {
 }
 
 .data-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
   padding: 7px 0;
   border-bottom: 1px dashed var(--line);
+}
+
+.data-row .tag {
+  font-size: 6px;
+  padding: 1px 4px;
+  letter-spacing: 0.1em;
 }
 
 .data-name {
@@ -463,9 +502,10 @@ button {
   gap: 8px;
   padding-top: 4px;
   font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.1em;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
   color: var(--dim);
+  white-space: nowrap;
 }
 
 .foot-dot {
@@ -523,8 +563,10 @@ button {
   padding: 7px 11px;
   border: 1px solid var(--line-2);
   border-radius: 999px;
-  background: rgba(4, 10, 16, 0.55);
+  background: rgba(4, 10, 16, 0.7);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
   font-family: var(--mono);
   font-size: 8.5px;
   letter-spacing: 0.18em;
@@ -546,8 +588,10 @@ button {
   padding: 7px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(4, 10, 16, 0.5);
+  background: rgba(4, 10, 16, 0.66);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
   font-family: var(--mono);
   font-size: 8.5px;
   letter-spacing: 0.1em;
@@ -1253,7 +1297,7 @@ button {
 
   .tabbar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     align-items: center;
     z-index: 30;
     background: rgba(5, 10, 18, 0.94);
@@ -1280,8 +1324,25 @@ button {
     height: 19px;
   }
 
+  .tabbar button {
+    position: relative;
+  }
+
   .tabbar button.on {
     color: var(--teal);
+  }
+
+  .tabbar button.on::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 18px;
+    height: 2px;
+    transform: translateX(-50%);
+    border-radius: 0 0 2px 2px;
+    background: var(--teal);
+    box-shadow: 0 0 8px rgba(79, 227, 201, 0.6);
   }
 
   .sheet {
@@ -1321,6 +1382,13 @@ button {
 
   .sheet .panel {
     padding-top: 14px;
+    padding-bottom: 22px;
+  }
+
+  .sheet {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(150, 190, 205, 0.22) transparent;
   }
 
   .sheet-backdrop {
@@ -1427,6 +1495,14 @@ button {
   letter-spacing: 0.08em;
 }
 
+.clock.paused em {
+  color: var(--danger);
+}
+
+.clock time {
+  font: inherit;
+}
+
 .stage-state {
   position: absolute;
   top: 60px;
@@ -1438,7 +1514,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-  background: rgba(5, 12, 19, 0.55);
+  background: rgba(5, 12, 19, 0.68);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   font-family: var(--mono);
@@ -1460,6 +1536,14 @@ button {
 
 .stage-state.sun-off .ss-sun {
   color: var(--danger);
+}
+
+.stage-state.cold .ss-temp {
+  color: #9fc8ff;
+}
+
+.stage-state span {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .stage-state .ss-country {
@@ -1587,7 +1671,7 @@ button {
 
 .sim-readout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -1673,6 +1757,7 @@ button {
 
 .country-name {
   font-size: 20px;
+  overflow-wrap: anywhere;
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.15;
@@ -1681,6 +1766,7 @@ button {
 .country-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-family: var(--mono);
   font-size: 8.5px;
@@ -1690,10 +1776,6 @@ button {
 }
 
 @media (max-width: 900px) {
-  .tabbar {
-    grid-template-columns: repeat(5, 1fr);
-  }
-
   .stage-state {
     top: 44px;
     left: 10px;
@@ -1718,6 +1800,10 @@ button {
 @media (max-width: 420px) {
   .speed-grid button {
     font-size: 7px;
+  }
+
+  .sim-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .sim-readout span {
