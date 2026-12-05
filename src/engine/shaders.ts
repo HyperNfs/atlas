@@ -54,9 +54,8 @@ export const globeFragment = /* glsl */ `
     // snow line: latitude threshold with a ragged, noisy edge
     float lat = degrees(asin(clamp(n0.y, -1.0, 1.0)));
     float jag = sin(vUv.x * 63.0) * 1.8 + sin(vUv.x * 151.0 + 2.1) * 1.1 + sin(vUv.x * 311.0 + 4.2) * 0.6;
-    float band = 1.0 - smoothstep(uIceLine - 2.0, uIceLine + 2.0, abs(lat) + jag);
-    band = max(band, 1.0 - step(0.5, uIceLine)); // snowball: no ragged hole at the equator
-    if (uIceLine <= 0.6) band = 1.0;
+    float band = smoothstep(uIceLine - 2.0, uIceLine + 2.0, abs(lat) + jag);
+    if (uIceLine <= 0.6) band = 1.0; // snowball: no ragged hole at the equator
     float snow = clamp(band, 0.0, 1.0);
 
     vec3 ground = mix(albedo, vec3(0.86, 0.91, 0.97), snow * 0.92);
